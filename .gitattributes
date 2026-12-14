@@ -1,0 +1,7 @@
+# Line endings that must stay as they are.
+# The Windows start script needs Windows line endings, the Unix one Unix line endings.
+*.bat    text eol=crlf
+gradlew  text eol=lf
+
+# Test files are real exports from other apps: kept byte for byte.
+app/src/test/resources/** -text

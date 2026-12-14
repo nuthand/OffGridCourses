@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gpx xmlns="http://www.topografix.com/GPX/1/1" version="1.1" creator="AlpineQuest 2.4.1b" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.topografix.com/GPX/1/1 http://www.topografix.com/GPX/1/1/gpx.xsd">
+<metadata>
+<link href="https://www.alpinequest.net" />
+<time>2026-12-08T21:40:32Z</time>
+</metadata>
+<wpt lat="47.0531850" lon="8.3109570">
+<ele>436.20</ele>
+<time>2026-12-08T21:41:12Z</time>
+<name>Bench</name>
+</wpt>
+</gpx>

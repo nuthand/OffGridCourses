@@ -1,0 +1,176 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">OffGrid Courses</string>
+
+    <!-- Home -->
+    <string name="home_permission_title">Bluetooth access needed</string>
+    <string name="home_permission_body">Only to reach the watch already paired with this phone.</string>
+    <string name="home_permission_button">Allow Bluetooth access</string>
+    <string name="home_bluetooth_off_title">Bluetooth is off</string>
+    <string name="home_bluetooth_off_body">Airplane mode is fine, as long as Bluetooth is on.</string>
+    <string name="home_bluetooth_off_button">Turn on Bluetooth</string>
+    <string name="home_choose_watch">Choose watch</string>
+    <string name="home_test_connection">Test connection</string>
+    <string name="home_disconnect">Disconnect</string>
+    <string name="home_cancel">Cancel</string>
+
+    <!-- Connection states -->
+    <string name="state_idle">Standby</string>
+    <string name="state_connecting">Connecting…</string>
+    <string name="state_waiting">Waiting for Garmin Connect to finish…</string>
+    <string name="state_handshake">Talking to the watch…</string>
+    <string name="state_ready">Connected · ready</string>
+    <string name="state_failed">Connection failed</string>
+
+    <!-- Report -->
+    <string name="report_model">Model</string>
+    <string name="report_software">Software</string>
+    <string name="report_product">Product number</string>
+    <string name="report_max_packet">Max packet size</string>
+    <string name="report_link">Link</string>
+    <string name="report_mtu" translatable="false">Bluetooth MTU</string>
+    <string name="report_file_types">File types the watch offers (%1$d)</string>
+    <string name="report_capabilities">All capabilities (%1$d)</string>
+    <string name="report_show">Show</string>
+    <string name="report_hide">Hide</string>
+
+    <!-- GPX -->
+    <string name="gpx_reading">Reading the file…</string>
+    <string name="gpx_error">This file could not be read. GPX, KML, KMZ and AlpineQuest routes and sets work.</string>
+    <string name="gpx_error_aq_layout">This AlpineQuest file is stored in a way the app does not know, probably from another AlpineQuest version. Export it as GPX in AlpineQuest and share that.</string>
+    <string name="gpx_error_aq_other">The app reads AlpineQuest routes and sets, not this type. Export it as GPX in AlpineQuest and share that.</string>
+    <string name="gpx_no_items">Nothing to send in this file.</string>
+    <string name="gpx_track">Track</string>
+    <string name="gpx_route">Route</string>
+    <string name="gpx_unnamed">(no name)</string>
+    <string name="pace_label">Pacing</string>
+    <string name="pace_FLAT">Flat</string>
+    <string name="pace_DAV" translatable="false">DAV</string>
+    <string name="pace_SAC" translatable="false">SAC</string>
+    <string name="pace_PRO">Pro</string>
+    <string name="pace_SKI">Ski touring</string>
+    <string name="pace_CUSTOM">Custom</string>
+    <string name="send_what">Send %1$s</string>
+    <plurals name="n_profiles">
+        <item quantity="one">%1$d profile</item>
+        <item quantity="other">%1$d profiles</item>
+    </plurals>
+    <plurals name="n_routes">
+        <item quantity="one">%1$d route</item>
+        <item quantity="other">%1$d routes</item>
+    </plurals>
+    <plurals name="n_turns">
+        <item quantity="one">%1$d turn</item>
+        <item quantity="other">%1$d turns</item>
+    </plurals>
+    <plurals name="n_waypoints">
+        <item quantity="one">%1$d waypoint</item>
+        <item quantity="other">%1$d waypoints</item>
+    </plurals>
+
+    <!-- Review -->
+    <string name="review_open_map_app">Open in map app</string>
+    <string name="review_no_map_app">No app on this phone opens GPX files.</string>
+    <string name="review_name_label">Name on the watch</string>
+    <string name="review_waypoints_title">Waypoints</string>
+    <string name="review_bluetooth_needed">Bluetooth is off or not allowed.</string>
+    <string name="review_nothing_ticked">Nothing ticked</string>
+
+    <!-- Sending -->
+    <string name="upload_failed_batch">Stopped at “%1$s” (%2$d of %3$d): %4$s</string>
+    <string name="upload_failed">Not sent: %1$s</string>
+    <string name="upload_refused">the watch refused it (%1$s)</string>
+
+    <!-- Why a connection or upload failed -->
+    <string name="fail_in_use">Garmin Connect kept the watch busy. Try again in a minute, or force stop Garmin Connect in Android\'s app settings.</string>
+    <string name="fail_rejected">The watch refused the connection (%1$s).</string>
+    <string name="fail_no_answer">The watch did not answer in time. Keep it close to the phone and try again.</string>
+    <string name="fail_services">Could not read the watch\'s Bluetooth services. Try again.</string>
+    <string name="fail_lost">The connection was lost. Keep the watch close to the phone and try again.</string>
+    <string name="fail_not_garmin">This device does not look like a Garmin watch. Choose another device.</string>
+    <string name="fail_not_ready">Not connected to the watch.</string>
+    <string name="fail_busy">Another file is still being sent.</string>
+
+    <!-- Turn instructions and named points -->
+    <string name="turns_title">Turn instructions</string>
+
+    <!-- Waypoints -->
+    <string name="waypoint_add">Add waypoint</string>
+    <string name="waypoint_select_all">Select all</string>
+    <string name="waypoint_select_none">Select none</string>
+    <string name="waypoint_remove">Remove waypoint</string>
+    <string name="waypoint_on_route">on the route</string>
+    <string name="waypoint_also_saved_sub">Available without the route</string>
+    <string name="waypoint_edit">Edit waypoint</string>
+    <string name="waypoint_save">Save</string>
+    <string name="waypoint_outside_swiss">outside the Swiss grid</string>
+    <string name="waypoint_name">Name</string>
+    <string name="waypoint_default_name">Waypoint %1$d</string>
+    <string name="waypoint_height">Height (optional)</string>
+    <string name="waypoint_format_decimal">Dec</string>
+    <string name="waypoint_format_deg_min" translatable="false">DM</string>
+    <string name="waypoint_format_deg_min_sec" translatable="false">DMS</string>
+    <string name="waypoint_format_swiss" translatable="false">CH</string>
+    <string name="waypoint_east">East</string>
+    <string name="waypoint_north">North</string>
+    <string name="waypoint_paste">Paste coordinates</string>
+    <string name="waypoint_paste_failed">The copied text has no position the app knows.</string>
+    <string name="waypoint_not_a_position">Not a position yet</string>
+    <string name="waypoint_link_error">This location could not be read.</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_watch">Watch</string>
+    <string name="settings_help">Help</string>
+    <string name="settings_about">About</string>
+    <string name="about_licence">Licence</string>
+    <string name="about_source">Source</string>
+    <string name="about_credit">The watch protocol is based on Gadgetbridge, licensed under the AGPLv3.</string>
+    <string name="about_offline">No internet permission, no location permission, no background services.</string>
+
+    <!-- Log -->
+    <string name="log_share">Share log</string>
+
+    <!-- Watch picker -->
+    <string name="picker_title">Choose watch</string>
+    <string name="picker_none">No paired Bluetooth devices found. Pair the watch with Garmin Connect first, then come back.</string>
+    <string name="picker_garmin_hint" translatable="false">Garmin</string>
+    <string name="picker_use">Use this watch</string>
+    <string name="back">Back</string>
+    <string name="home_open_file">Transfer file</string>
+    <string name="home_open_file_sub">Routes, tracks, waypoints</string>
+    <string name="home_add_waypoint_sub">Type or paste coordinates</string>
+    <string name="home_continue">Continue</string>
+    <string name="more_options">More options</string>
+    <string name="review_open_other_file">Open other file</string>
+    <string name="sent_message">Sent %1$s</string>
+    <string name="sent_where_courses">Watch: Navigation › Courses</string>
+    <string name="sent_where_waypoints">Watch: Navigation › Saved Locations</string>
+    <string name="on_this_route">On this route</string>
+    <string name="done">Done</string>
+    <string name="stop">Stop</string>
+    <string name="waypoint_also_saved">Also in Saved Locations</string>
+    <string name="picker_paired">Paired with this phone</string>
+    <string name="settings_watch_details">Watch details</string>
+    <string name="settings_routes">Routes</string>
+    <string name="settings_debug_log">Debug log</string>
+    <string name="about_title">OffGrid Courses %1$s</string>
+    <string name="about_line">AGPL-3.0 · Based on Gadgetbridge</string>
+    <string name="pacing_profiles">Pacing profiles</string>
+    <string name="pacing_reset">Reset to standard</string>
+    <string name="pacing_add">Add profile</string>
+    <string name="pacing_edit">Edit profile</string>
+    <string name="pacing_new">New profile</string>
+    <string name="pacing_name">Name</string>
+    <string name="pacing_flat">On the flat</string>
+    <string name="pacing_climb">Count climbing</string>
+    <string name="pacing_up">Up</string>
+    <string name="pacing_down">Down</string>
+    <string name="pacing_breaks">Breaks</string>
+    <string name="pacing_remove">Remove profile</string>
+    <string name="pacing_summary_climb">%1$s km/h · ↑ %2$s · ↓ %3$s m/h</string>
+    <string name="pacing_summary_flat">%1$s km/h · elevation ignored</string>
+    <string name="pacing_summary_breaks">%1$s · %2$d min/h breaks</string>
+    <string name="pacing_example_climb">10 km, %1$s m up</string>
+    <string name="pacing_example_flat" translatable="false">10 km</string>
+</resources>

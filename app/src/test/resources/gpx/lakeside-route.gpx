@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gpx xmlns="http://www.topografix.com/GPX/1/1" version="1.1" creator="AlpineQuest 2.4.1b" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.topografix.com/GPX/1/1 http://www.topografix.com/GPX/1/1/gpx.xsd">
+<metadata>
+<link href="https://www.alpinequest.net" />
+<time>2026-12-08T21:40:32Z</time>
+</metadata>
+<rte>
+<name>Test Lakeside</name>
+<rtept lat="47.0525310" lon="8.3087420">
+</rtept>
+<rtept lat="47.0526120" lon="8.3092150">
+</rtept>
+<rtept lat="47.0527480" lon="8.3097330">
+</rtept>
+<rtept lat="47.0528950" lon="8.3102210">
+</rtept>
+<rtept lat="47.0530040" lon="8.3107960">
+</rtept>
+<rtept lat="47.0531720" lon="8.3112840">
+</rtept>
+<rtept lat="47.0533650" lon="8.3117260">
+</rtept>
+<rtept lat="47.0535210" lon="8.3122930">
+</rtept>
+<rtept lat="47.0536380" lon="8.3128410">
+</rtept>
+<rtept lat="47.0538320" lon="8.3133150">
+</rtept>
+<rtept lat="47.0540470" lon="8.3137020">
+</rtept>
+<rtept lat="47.0542240" lon="8.3142360">
+</rtept>
+<rtept lat="47.0543610" lon="8.3147910">
+</rtept>
+<rtept lat="47.0545930" lon="8.3152030">
+</rtept>
+<rtept lat="47.0548150" lon="8.3156640">
+</rtept>
+</rte>
+</gpx>
