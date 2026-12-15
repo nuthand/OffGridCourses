@@ -100,9 +100,9 @@ class WaypointActions(
     val routeOf: (Long) -> String?,
 )
 
-/** "47.43013° N, 11.53552° E", as the app shows a position. */
+/** "47.43013° N · 11.53552° E", as the app shows a position; no comma, as some regions use one in numbers. */
 internal fun formatPosition(lat: Double, lon: Double): String = String.format(
-    Locale.getDefault(), "%.5f° %s, %.5f° %s",
+    Locale.getDefault(), "%.5f° %s · %.5f° %s",
     abs(lat), if (lat >= 0) "N" else "S", abs(lon), if (lon >= 0) "E" else "W",
 )
 
@@ -432,7 +432,7 @@ fun WaypointEditorScreen(state: UiState, actions: WaypointActions) {
                     Text(
                         when {
                             position != null && outsideSwiss ->
-                                formatPosition(position.latitude, position.longitude) + " · " + stringResource(R.string.waypoint_outside_swiss)
+                                formatPosition(position.latitude, position.longitude) + "\n" + stringResource(R.string.waypoint_outside_swiss)
                             position != null -> formatPosition(position.latitude, position.longitude)
                             anyTyped -> stringResource(R.string.waypoint_not_a_position)
                             else -> ""

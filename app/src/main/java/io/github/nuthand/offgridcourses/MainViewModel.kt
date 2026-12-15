@@ -119,6 +119,8 @@ data class LoadedGpx(
     val focused: Int = 0,
     /** Names typed by the user, by item; others use the default course name. */
     val names: Map<Int, String> = emptyMap(),
+    /** Tracks (not drawn) whose turn instructions are switched on; off unless chosen. */
+    val trackTurns: Set<Int> = emptySet(),
 ) {
     val focusedItem: GpxFile.Item? get() = gpx?.items?.getOrNull(focused)
 }
@@ -134,7 +136,7 @@ data class CoursePreview(
     val seconds: Long,
     val points: Int,
     val shape: RouteShape,
-    /** Drawn by hand, so it can get turn instructions. */
+    /** Drawn by hand, so turn instructions are on unless switched off; other tracks start off. */
     val drawn: Boolean = false,
     val turnsFound: Int = 0,
     /** Waypoints (ticked or not) that lie on this track or route. */
@@ -181,7 +183,7 @@ data class UiState(
     val waypoints: List<WaypointDraft> = emptyList(),
     /** The projection the preview draws with, shared by all tracks, routes and waypoints. */
     val projection: RouteShape? = null,
-    /** Turn instructions on drawn routes. */
+    /** Turn instructions on drawn routes; other tracks are switched one by one in [LoadedGpx.trackTurns]. */
     val turnInstructions: Boolean = true,
     /** The waypoint the editor shows; null for a new one. */
     val editingId: Long? = null,
@@ -196,6 +198,10 @@ data class UiState(
     val focusedPreview: CoursePreview? get() = gpx?.let { g -> previews.firstOrNull { it.index == g.focused } }
     val sending: Boolean get() = upload?.finished == false || sendWhenReady
     val checkedWaypoints: List<WaypointDraft> get() = waypoints.filter { it.checked }
+
+    /** Whether this track or route goes with turn instructions. */
+    fun turnsOn(p: CoursePreview): Boolean =
+        if (p.drawn) turnInstructions else gpx?.trackTurns?.contains(p.index) == true
     val checkedCourses: Int get() = gpx?.checked?.count { i -> previews.any { it.index == i } } ?: 0
     /** Waypoints that go into a course being sent, as named points. */
     val onCheckedRoutes: Set<Long> get() = previews.filter { gpx?.checked?.contains(it.index) == true }.flatMap { it.onRouteIds }.toSet()
@@ -233,6 +239,25 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (_screen.value == screen) return
         if (screen == Screen.HOME) backStack.clear() else backStack.addLast(_screen.value)
         _screen.value = screen
+        if (screen == Screen.REVIEW) connectIfIdle()
+    }
+
+    /** Back in the app: check Bluetooth and the watch, and connect again if a file is open. */
+    fun onForeground() {
+        refresh()
+        if (_screen.value == Screen.REVIEW) connectIfIdle()
+    }
+
+    /**
+     * Connects in the background while a file is open, so the watch is ready when Send is
+     * pressed. Not after a failure: that stays on screen until the user tries again.
+     */
+    private fun connectIfIdle() {
+        val s = _state.value
+        if (connection != null || s.watch == null || !hasPermission()) return
+        if (bluetoothManager?.adapter?.isEnabled != true) return
+        if (s.phase != Phase.IDLE && s.phase != Phase.DISCONNECTED) return
+        connect()
     }
 
     /** Back from a screen; false when on the home screen, so the app closes. */
@@ -392,9 +417,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         updatePreviews()
     }
 
-    fun setTurnInstructions(on: Boolean) {
-        prefs.edit().putBoolean(KEY_TURNS, on).apply()
-        _state.update { it.copy(turnInstructions = on) }
+    /** Drawn routes share one setting, kept between files; other tracks are switched one by one. */
+    fun setTurnInstructions(index: Int, on: Boolean) {
+        val drawn = _state.value.previews.firstOrNull { it.index == index }?.drawn ?: return
+        if (drawn) {
+            prefs.edit().putBoolean(KEY_TURNS, on).apply()
+            _state.update { it.copy(turnInstructions = on) }
+        } else {
+            _state.update { s ->
+                val g = s.gpx ?: return@update s
+                s.copy(gpx = g.copy(trackTurns = if (on) g.trackTurns + index else g.trackTurns - index))
+            }
+        }
     }
 
     fun toggleWaypoint(id: Long) {
@@ -618,7 +652,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         return try {
             CourseBuilder.build(
                 item, nameFor(loaded, index, item), s.profile.toPace(), s.profile.breakMinutes, startMillis,
-                s.turnInstructions, named.map { CoursePoints.Named(it.name, it.latitude, it.longitude) },
+                s.turnInstructions, index in loaded.trackTurns,
+                named.map { CoursePoints.Named(it.name, it.latitude, it.longitude) },
             )
         } catch (e: IllegalArgumentException) {
             TransferLog.w(TAG, "Cannot convert item $index: ${e.message}")
@@ -673,7 +708,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         courses.forEach { sendQueue.addLast(SendJob.Course(it)) }
         if (waypoints.isNotEmpty()) sendQueue.addLast(SendJob.Waypoints(waypoints.map { it.id }))
         batchSize = sendQueue.size
-        batchSummary = summary(courses.size, waypoints.size)
+        // Counted like the Send button: every ticked waypoint, also those that go inside a route.
+        batchSummary = summary(courses.size, s.checkedWaypoints.size)
         batchCourses = courses.isNotEmpty()
         batchWaypoints = waypoints.isNotEmpty()
         if (s.phase != Phase.READY || connection == null) {

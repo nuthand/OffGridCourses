@@ -61,7 +61,7 @@ public final class CourseBuilder {
         public final long seconds;
         /** Drawn by hand (a route, or points far apart), so turn instructions make sense. */
         public final boolean drawn;
-        /** Turns found on a drawn route, whether or not they are included. */
+        /** Turns found along the line, whether or not they are included. */
         public final int turnsFound;
         /** Turns and named points that go into the file, in order along the course. */
         @NonNull public final List<CourseFile.CoursePoint> coursePoints;
@@ -179,13 +179,27 @@ public final class CourseBuilder {
     }
 
     /**
-     * @param withTurns include turn instructions; only drawn routes get them
+     * @param withTurns include turn instructions on a drawn route
      * @param named     waypoints offered as named points; those on the route go into the course
      */
     @NonNull
     public static Course build(@NonNull final GpxFile.Item item, @NonNull final String name, @NonNull final Pace pace,
                                final int breakMinutesPerHour, final long startUnixMillis,
                                final boolean withTurns, @NonNull final List<CoursePoints.Named> named) {
+        return build(item, name, pace, breakMinutesPerHour, startUnixMillis, withTurns, false, named);
+    }
+
+    /**
+     * @param withTurns      include turn instructions on a drawn route
+     * @param withTrackTurns include them on any other track too; off by default, since a
+     *                       recording's small bends give many needless turns
+     * @param named          waypoints offered as named points; those on the route go into the course
+     */
+    @NonNull
+    public static Course build(@NonNull final GpxFile.Item item, @NonNull final String name, @NonNull final Pace pace,
+                               final int breakMinutesPerHour, final long startUnixMillis,
+                               final boolean withTurns, final boolean withTrackTurns,
+                               @NonNull final List<CoursePoints.Named> named) {
         final List<GpxFile.Point> kept = new ArrayList<>(item.points.size());
         final List<Double> steps = new ArrayList<>(item.points.size());
         for (final GpxFile.Point p : item.points) {
@@ -266,22 +280,19 @@ public final class CourseBuilder {
         }
         final long seconds = points.get(n - 1).time - start;
 
-        // Turns (drawn routes only) and named points, in order along the course.
+        // Turns and named points, in order along the course.
         final double[] along = new double[n];
         for (int k = 1; k < n; k++) {
             along[k] = along[k - 1] + steps.get(k);
         }
         final boolean drawn = CoursePoints.isDrawn(item.kind, distance, n);
         final List<CourseFile.CoursePoint> coursePoints = new ArrayList<>();
-        int turnsFound = 0;
-        if (drawn) {
-            final List<CoursePoints.Turn> turns = CoursePoints.turns(kept, along);
-            turnsFound = turns.size();
-            if (withTurns) {
-                for (final CoursePoints.Turn t : turns) {
-                    final CourseFile.Point p = points.get(t.index);
-                    coursePoints.add(new CourseFile.CoursePoint(p.latitude, p.longitude, p.time, p.distanceCm, t.type, null));
-                }
+        final List<CoursePoints.Turn> turns = CoursePoints.turns(kept, along);
+        final int turnsFound = turns.size();
+        if (drawn ? withTurns : withTrackTurns) {
+            for (final CoursePoints.Turn t : turns) {
+                final CourseFile.Point p = points.get(t.index);
+                coursePoints.add(new CourseFile.CoursePoint(p.latitude, p.longitude, p.time, p.distanceCm, t.type, null));
             }
         }
         final List<Integer> onRoute = new ArrayList<>();

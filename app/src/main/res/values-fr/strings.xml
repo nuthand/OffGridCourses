@@ -125,23 +125,23 @@
     <string name="pacing_summary_breaks">%1$s · %2$d min/h de pause</string>
     <string name="pacing_example_climb">10 km, %1$s m de montée</string>
     <plurals name="n_profiles">
-        <item quantity="one">%1$d profil</item>
-        <item quantity="many">%1$d profils</item>
-        <item quantity="other">%1$d profils</item>
+        <item quantity="one">%1$d\u00A0profil</item>
+        <item quantity="many">%1$d\u00A0profils</item>
+        <item quantity="other">%1$d\u00A0profils</item>
     </plurals>
     <plurals name="n_routes">
-        <item quantity="one">%1$d itinéraire</item>
-        <item quantity="many">%1$d itinéraires</item>
-        <item quantity="other">%1$d itinéraires</item>
+        <item quantity="one">%1$d\u00A0itinéraire</item>
+        <item quantity="many">%1$d\u00A0itinéraires</item>
+        <item quantity="other">%1$d\u00A0itinéraires</item>
     </plurals>
     <plurals name="n_turns">
-        <item quantity="one">%1$d virage</item>
-        <item quantity="many">%1$d virages</item>
-        <item quantity="other">%1$d virages</item>
+        <item quantity="one">%1$d\u00A0virage</item>
+        <item quantity="many">%1$d\u00A0virages</item>
+        <item quantity="other">%1$d\u00A0virages</item>
     </plurals>
     <plurals name="n_waypoints">
-        <item quantity="one">%1$d waypoint</item>
-        <item quantity="many">%1$d waypoints</item>
-        <item quantity="other">%1$d waypoints</item>
+        <item quantity="one">%1$d\u00A0waypoint</item>
+        <item quantity="many">%1$d\u00A0waypoints</item>
+        <item quantity="other">%1$d\u00A0waypoints</item>
     </plurals>
 </resources>

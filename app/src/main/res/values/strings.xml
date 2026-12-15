@@ -52,20 +52,20 @@
     <string name="pace_CUSTOM">Custom</string>
     <string name="send_what">Send %1$s</string>
     <plurals name="n_profiles">
-        <item quantity="one">%1$d profile</item>
-        <item quantity="other">%1$d profiles</item>
+        <item quantity="one">%1$d\u00A0profile</item>
+        <item quantity="other">%1$d\u00A0profiles</item>
     </plurals>
     <plurals name="n_routes">
-        <item quantity="one">%1$d route</item>
-        <item quantity="other">%1$d routes</item>
+        <item quantity="one">%1$d\u00A0route</item>
+        <item quantity="other">%1$d\u00A0routes</item>
     </plurals>
     <plurals name="n_turns">
-        <item quantity="one">%1$d turn</item>
-        <item quantity="other">%1$d turns</item>
+        <item quantity="one">%1$d\u00A0turn</item>
+        <item quantity="other">%1$d\u00A0turns</item>
     </plurals>
     <plurals name="n_waypoints">
-        <item quantity="one">%1$d waypoint</item>
-        <item quantity="other">%1$d waypoints</item>
+        <item quantity="one">%1$d\u00A0waypoint</item>
+        <item quantity="other">%1$d\u00A0waypoints</item>
     </plurals>
 
     <!-- Review -->

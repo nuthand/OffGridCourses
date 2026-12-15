@@ -137,7 +137,8 @@ class ReviewActions(
     val onToggleItem: (Int) -> Unit,
     val onSetName: (String) -> Unit,
     val onSetPace: (String) -> Unit,
-    val onSetTurns: (Boolean) -> Unit,
+    /** Track or route index, and on or off. */
+    val onSetTurns: (Int, Boolean) -> Unit,
     val onToggleWaypoint: (Long) -> Unit,
     val onCheckAllWaypoints: (Boolean) -> Unit,
     val onEditWaypoint: (Long) -> Unit,
@@ -327,7 +328,7 @@ private fun ItemList(state: UiState, actions: ReviewActions, onOpenRoute: (Int) 
                     },
                     selected = selected,
                     title = preview?.name ?: item.name ?: stringResource(R.string.gpx_unnamed),
-                    subtitle = preview?.let { routeSummary(it, state.turnInstructions) },
+                    subtitle = preview?.let { routeSummary(it, state.turnsOn(it)) },
                     onClick = { onOpenRoute(index) },
                 )
             }
@@ -354,7 +355,7 @@ private fun ItemList(state: UiState, actions: ReviewActions, onOpenRoute: (Int) 
                     onToggle = { actions.onToggleWaypoint(w.id) },
                     icon = { Icon(AppIcons.Pin, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
                     title = w.name,
-                    subtitle = if (w.elevation.isNaN()) null else "${w.elevation.roundToInt()} m",
+                    subtitle = if (w.elevation.isNaN()) null else "${w.elevation.roundToInt()}\u00A0m",
                     badge = if (w.id in onRoute) stringResource(R.string.waypoint_on_route) else null,
                     onClick = { actions.onEditWaypoint(w.id) },
                 )
@@ -388,10 +389,10 @@ private fun RowDivider() {
 /** "7.34 km · ↑ 850 m · 4:01 h · 17 turns", short enough for one line. */
 @Composable
 private fun routeSummary(p: CoursePreview, turnsOn: Boolean): String {
-    val parts = mutableListOf("${formatKm(p.distanceM)} km")
-    if (p.hasElevation) parts += "↑ ${p.ascentM.roundToInt()} m"
-    parts += "${formatDuration(p.seconds)} h"
-    if (p.drawn && turnsOn && p.turnsFound > 0) parts += pluralStringResource(R.plurals.n_turns, p.turnsFound, p.turnsFound)
+    val parts = mutableListOf("${formatKm(p.distanceM)}\u00A0km")
+    if (p.hasElevation) parts += "↑\u00A0${p.ascentM.roundToInt()}\u00A0m"
+    parts += "${formatDuration(p.seconds)}\u00A0h"
+    if (turnsOn && p.turnsFound > 0) parts += pluralStringResource(R.plurals.n_turns, p.turnsFound, p.turnsFound)
     return parts.joinToString(" · ")
 }
 
@@ -478,21 +479,23 @@ private fun RouteSheet(state: UiState, loaded: LoadedGpx, preview: CoursePreview
         NameField(loaded.loadId, loaded.focused, loaded.names[loaded.focused] ?: preview.name, actions.onSetName)
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Figure("${formatKm(preview.distanceM)} km")
-            Figure(if (preview.hasElevation) "↑ ${preview.ascentM.roundToInt()} m" else "↑ –")
-            Figure(if (preview.hasElevation) "↓ ${preview.descentM.roundToInt()} m" else "↓ –")
+            Figure("${formatKm(preview.distanceM)}\u00A0km")
+            Figure(if (preview.hasElevation) "↑\u00A0${preview.ascentM.roundToInt()}\u00A0m" else "↑\u00A0–")
+            Figure(if (preview.hasElevation) "↓\u00A0${preview.descentM.roundToInt()}\u00A0m" else "↓\u00A0–")
         }
 
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             PacingField(state, actions.onSetPace, Modifier.weight(1f))
             Text(
-                "${formatDuration(preview.seconds)} h",
+                "${formatDuration(preview.seconds)}\u00A0h",
                 style = MaterialTheme.typography.headlineSmall,
                 color = MaterialTheme.colorScheme.primary,
             )
         }
 
-        if (preview.drawn) {
+        // Drawn routes have it on unless switched off; tracks start off, as a recording's small
+        // bends would give many needless turns. Turn it on for a planned line saved as a track.
+        if (preview.drawn || preview.turnsFound > 0) {
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(AppIcons.Turn, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -504,7 +507,7 @@ private fun RouteSheet(state: UiState, loaded: LoadedGpx, preview: CoursePreview
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Switch(checked = state.turnInstructions, onCheckedChange = actions.onSetTurns)
+                Switch(checked = state.turnsOn(preview), onCheckedChange = { on -> actions.onSetTurns(preview.index, on) })
             }
         }
 
@@ -619,7 +622,8 @@ private fun PaceItem(name: String, note: String, onClick: () -> Unit) {
 @Composable
 private fun SendBar(state: UiState, actions: ReviewActions) {
     val routes = state.checkedCourses
-    val waypoints = state.waypointsToSend.size
+    // Every ticked waypoint reaches the watch, also those that go inside a route.
+    val waypoints = state.checkedWaypoints.size
     val upload = state.upload
     Surface(color = MaterialTheme.colorScheme.surface, shadowElevation = 3.dp) {
         Column(
@@ -933,9 +937,9 @@ private fun niceLength(metres: Float): Double {
 private fun formatScale(metres: Double): String =
     if (metres >= 1000) {
         val km = metres / 1000
-        if (km == floor(km)) "${km.toInt()} km" else String.format(Locale.getDefault(), "%.1f km", km)
+        if (km == floor(km)) "${km.toInt()}\u00A0km" else String.format(Locale.getDefault(), "%.1f\u00A0km", km)
     } else {
-        "${metres.roundToInt()} m"
+        "${metres.roundToInt()}\u00A0m"
     }
 
 /** Height against distance, with the lowest and highest point labelled. */
@@ -976,13 +980,13 @@ private fun ElevationProfile(shape: RouteShape) {
         }
         val muted = MaterialTheme.colorScheme.onSurfaceVariant
         Text(
-            "${shape.maxElevM.roundToInt()} m",
+            "${shape.maxElevM.roundToInt()}\u00A0m",
             style = MaterialTheme.typography.labelSmall,
             color = muted,
             modifier = Modifier.align(Alignment.TopStart).padding(start = 12.dp, top = 4.dp),
         )
         Text(
-            "${shape.minElevM.roundToInt()} m",
+            "${shape.minElevM.roundToInt()}\u00A0m",
             style = MaterialTheme.typography.labelSmall,
             color = muted,
             modifier = Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = 4.dp),

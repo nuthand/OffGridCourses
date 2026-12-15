@@ -311,7 +311,7 @@ fun PacingProfileEditScreen(state: UiState, actions: PacingActions) {
                             modifier = Modifier.weight(1f).padding(start = 12.dp),
                         )
                         Text(
-                            "${formatDuration(p.seconds(10000.0, ascent, 0.0).roundToLong())} h",
+                            "${formatDuration(p.seconds(10000.0, ascent, 0.0).roundToLong())}\u00A0h",
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.primary,
                         )

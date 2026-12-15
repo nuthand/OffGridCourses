@@ -38,7 +38,7 @@ public class CoursePointsTest {
     }
 
     @Test
-    public void drawnRoutesGetTurnsRecordedTracksDoNot() throws Exception {
+    public void drawnRoutesGetTurnsOtherTracksWhenSwitchedOn() throws Exception {
         final CourseBuilder.Course clariden = CourseBuilder.build(item("clariden.rte"), "C", Pace.DAV, 0, 1796900000000L,
                 true, new ArrayList<CoursePoints.Named>());
         assertTrue(clariden.drawn);
@@ -50,11 +50,20 @@ public class CoursePointsTest {
         assertTrue(swiss.drawn);
         assertTrue(swiss.turnsFound > 0);
         for (final String recorded : new String[]{"laliderertal.gpx", "weissseespitz.gpx"}) {
+            // Other tracks: turns are found, but only included when switched on for that track.
             final CourseBuilder.Course c = CourseBuilder.build(item(recorded), "R", Pace.DAV, 0, 1796900000000L,
                     true, new ArrayList<CoursePoints.Named>());
             assertTrue(recorded, !c.drawn);
+            assertTrue(recorded, c.turnsFound > 0);
             assertEquals(0, c.coursePoints.size());
+            final CourseBuilder.Course on = CourseBuilder.build(item(recorded), "R", Pace.DAV, 0, 1796900000000L,
+                    true, true, new ArrayList<CoursePoints.Named>());
+            assertEquals(c.turnsFound, on.coursePoints.size());
         }
+        // The track switch does not touch a drawn route.
+        final CourseBuilder.Course routeOff = CourseBuilder.build(item("clariden.rte"), "C", Pace.DAV, 0, 1796900000000L,
+                false, true, new ArrayList<CoursePoints.Named>());
+        assertEquals(0, routeOff.coursePoints.size());
         // Switched off: turns are counted but not included.
         final CourseBuilder.Course off = CourseBuilder.build(item("clariden.rte"), "C", Pace.DAV, 0, 1796900000000L,
                 false, new ArrayList<CoursePoints.Named>());

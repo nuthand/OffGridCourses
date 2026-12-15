@@ -125,19 +125,19 @@
     <string name="pacing_summary_breaks">%1$s · %2$d min/h Pausen</string>
     <string name="pacing_example_climb">10 km, %1$s m aufwärts</string>
     <plurals name="n_profiles">
-        <item quantity="one">%1$d Profil</item>
-        <item quantity="other">%1$d Profile</item>
+        <item quantity="one">%1$d\u00A0Profil</item>
+        <item quantity="other">%1$d\u00A0Profile</item>
     </plurals>
     <plurals name="n_routes">
-        <item quantity="one">%1$d Route</item>
-        <item quantity="other">%1$d Routen</item>
+        <item quantity="one">%1$d\u00A0Route</item>
+        <item quantity="other">%1$d\u00A0Routen</item>
     </plurals>
     <plurals name="n_turns">
-        <item quantity="one">%1$d Abbiegung</item>
-        <item quantity="other">%1$d Abbiegungen</item>
+        <item quantity="one">%1$d\u00A0Abbiegung</item>
+        <item quantity="other">%1$d\u00A0Abbiegungen</item>
     </plurals>
     <plurals name="n_waypoints">
-        <item quantity="one">%1$d Wegpunkt</item>
-        <item quantity="other">%1$d Wegpunkte</item>
+        <item quantity="one">%1$d\u00A0Wegpunkt</item>
+        <item quantity="other">%1$d\u00A0Wegpunkte</item>
     </plurals>
 </resources>

@@ -50,6 +50,11 @@ internal object AppIcons {
         return b.build()
     }
 
+    /** A broken chain link: disconnect. */
+    val LinkOff: ImageVector by lazy {
+        outline("LinkOff", "M9 17H7a5 5 0 0 1 0-10h2", "M15 7h2a5 5 0 0 1 2.9 9.07", "M8 12h2", "M3 3l18 18")
+    }
+
     /** A winding line: a track or route. */
     val Route: ImageVector by lazy {
         outline("Route", "M4 18c3 0 3-5 6-5s3 4 6 4 2-9 4-11", "M4 16.5a1.5 1.5 0 1 0 0 3a1.5 1.5 0 1 0 0-3z")

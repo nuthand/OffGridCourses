@@ -7,16 +7,24 @@ OffGrid Courses talks to the watch directly, so it works far from any phone sign
 
 <table>
   <tr>
-    <td><img src="docs/screenshots/1-home.png" width="200" alt="Home: transfer a file or add a waypoint"></td>
-    <td><img src="docs/screenshots/2-review.png" width="200" alt="Review: route preview and what to send"></td>
-    <td><img src="docs/screenshots/3-route-details.png" width="200" alt="Route details: name, pacing and turn instructions"></td>
-    <td><img src="docs/screenshots/4-sent.png" width="200" alt="Sent, with where to find it on the watch"></td>
+    <td><img src="docs/screenshots/1-home.jpg" width="240" alt="Home: transfer a file or add a waypoint"></td>
+    <td><img src="docs/screenshots/2-review.jpg" width="240" alt="A three-day file: map, elevation profile and the tracks to send"></td>
+    <td><img src="docs/screenshots/3-track-details.jpg" width="240" alt="Track details: name on the watch, pacing and turn instructions"></td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/5-waypoint.png" width="200" alt="Waypoint editor with coordinate formats"></td>
-    <td><img src="docs/screenshots/6-settings.png" width="200" alt="Settings"></td>
-    <td><img src="docs/screenshots/7-pacing-profiles.png" width="200" alt="Pacing profiles"></td>
-    <td><img src="docs/screenshots/8-edit-profile.png" width="200" alt="Editing a pacing profile"></td>
+    <td align="center"><sub>Transfer a file or add a waypoint</sub></td>
+    <td align="center"><sub>Map and elevation of the selected day</sub></td>
+    <td align="center"><sub>Name, pacing and turn instructions</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/4-waypoints.jpg" width="240" alt="A track with waypoints, one of them on the route"></td>
+    <td><img src="docs/screenshots/5-edit-waypoint.jpg" width="240" alt="Waypoint editor with Swiss coordinates"></td>
+    <td><img src="docs/screenshots/6-settings.jpg" width="240" alt="Settings: watch, pacing profiles and log"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Waypoints, on the route or on their own</sub></td>
+    <td align="center"><sub>Coordinates in four formats, including Swiss</sub></td>
+    <td align="center"><sub>Watch, pacing profiles and log</sub></td>
   </tr>
 </table>
 

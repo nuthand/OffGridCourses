@@ -39,6 +39,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Share
@@ -129,7 +130,11 @@ fun SettingsScreen(state: UiState, actions: SettingsActions) {
                     RowDivider()
                     val busy = state.phase == Phase.CONNECTING || state.phase == Phase.WAITING || state.phase == Phase.HANDSHAKE
                     SettingRow(
-                        icon = Icons.Filled.Refresh,
+                        icon = when {
+                            busy -> Icons.Filled.Close
+                            state.phase == Phase.READY -> AppIcons.LinkOff
+                            else -> Icons.Filled.Refresh
+                        },
                         title = stringResource(
                             when {
                                 busy -> R.string.home_cancel

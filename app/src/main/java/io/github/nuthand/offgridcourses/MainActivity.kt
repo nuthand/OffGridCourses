@@ -219,7 +219,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        viewModel.refresh()
+        viewModel.onForeground()
     }
 
     override fun onStop() {

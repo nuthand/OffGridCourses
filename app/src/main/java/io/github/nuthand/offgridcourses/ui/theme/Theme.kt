@@ -40,11 +40,20 @@ private val LightColors = lightColorScheme(
     primaryContainer = ForestLight,
     onPrimaryContainer = Color(0xFF164536),
     secondary = Route,
+    // Tonal buttons and selected segments: light green, not Material's default lilac.
+    secondaryContainer = ForestLight,
+    onSecondaryContainer = Color(0xFF164536),
+    // Labels about the route ("on the route"): light orange, like the route on the map.
+    tertiary = Route,
+    tertiaryContainer = Color(0xFFFBE3D2),
+    onTertiaryContainer = Color(0xFF6B2E08),
     background = Ground,
     onBackground = Ink,
     surface = Color.White,
     onSurface = Ink,
     surfaceVariant = Color(0xFFEEF2EF),
+    // The track of a switch that is off: grey-green, not Material's default lilac.
+    surfaceContainerHighest = Color(0xFFE3E8E4),
     onSurfaceVariant = InkMuted,
     outline = Color(0xFF8A938E),
     outlineVariant = Line,
@@ -57,9 +66,15 @@ private val DarkColors = darkColorScheme(
     primaryContainer = Color(0xFF0F4A39),
     onPrimaryContainer = ForestLight,
     secondary = Color(0xFFFFB68C),
+    secondaryContainer = Color(0xFF244A3D),
+    onSecondaryContainer = ForestLight,
+    tertiary = Color(0xFFFFB68C),
+    tertiaryContainer = Color(0xFF5C2A0A),
+    onTertiaryContainer = Color(0xFFFFDBC8),
     background = Color(0xFF121614),
     surface = Color(0xFF1A1F1C),
     surfaceVariant = Color(0xFF232A26),
+    surfaceContainerHighest = Color(0xFF2E3531),
     outlineVariant = Color(0xFF39413D),
 )
 
