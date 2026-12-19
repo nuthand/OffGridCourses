@@ -1,0 +1,7 @@
+First public release.
+- Tracks and routes become courses, with elevation profile and pacing-based time
+- Waypoints on a course become named points; others go to Saved Locations
+- Optional turn instructions
+- Add waypoints by typing or pasting coordinates, including the Swiss grid
+- Works fully offline, no phone reception required
+- English, German, French, Italian, Dutch and Spanish
