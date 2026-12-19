@@ -10,3 +10,6 @@
 .cxx/
 *.keystore
 *.jks
+
+# Signed release builds: they go to the GitHub release, not into the code
+app/release/
