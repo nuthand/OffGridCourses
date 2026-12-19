@@ -141,6 +141,8 @@ data class CoursePreview(
     val turnsFound: Int = 0,
     /** Waypoints (ticked or not) that lie on this track or route. */
     val onRouteIds: List<Long> = emptyList(),
+    /** How far along this track or route each of [onRouteIds] lies, in metres. */
+    val onRouteAlongM: Map<Long, Double> = emptyMap(),
 )
 
 /** A waypoint to send: from the loaded file, typed in, or opened from another app as a location. */
@@ -187,6 +189,11 @@ data class UiState(
     val turnInstructions: Boolean = true,
     /** The waypoint the editor shows; null for a new one. */
     val editingId: Long? = null,
+    /**
+     * The waypoint selected in the list, shown with a ring on the map and, when it lies on the
+     * selected route, on its elevation profile. Null when a track or route is selected instead.
+     */
+    val selectedWaypointId: Long? = null,
     val coordinateFormat: Coordinates.Format = Coordinates.Format.DECIMAL,
     /** A location from another app could not be read. */
     val locationProblem: Boolean = false,
@@ -357,7 +364,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             // Many waypoints are usually points of interest, not all wanted on the watch.
             val tick = fileWaypoints.size <= MAX_TICKED_WAYPOINTS
             val drafts = fileWaypoints.map { w -> draft(w.name, w.point.latitude, w.point.longitude, w.point.elevation, tick, true) }
-            _state.update { it.copy(gpx = loaded, waypoints = drafts + it.waypoints.filter { w -> !w.fromFile }) }
+            _state.update { it.copy(gpx = loaded, waypoints = drafts + it.waypoints.filter { w -> !w.fromFile }, selectedWaypointId = null) }
             updatePreviews()
         }
     }
@@ -436,7 +443,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun removeWaypoint(id: Long) {
-        _state.update { s -> s.copy(waypoints = s.waypoints.filter { it.id != id }) }
+        _state.update { s ->
+            s.copy(
+                waypoints = s.waypoints.filter { it.id != id },
+                selectedWaypointId = s.selectedWaypointId.takeIf { it != id },
+            )
+        }
         updatePreviews()
     }
 
@@ -542,8 +554,25 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** Selects a track or route, on the map or in the list; a selected waypoint is let go. */
     fun focusItem(index: Int) {
-        _state.update { s -> s.copy(gpx = s.gpx?.copy(focused = index)) }
+        _state.update { s -> s.copy(gpx = s.gpx?.copy(focused = index), selectedWaypointId = null) }
+    }
+
+    /**
+     * Selects a waypoint in the list. When it lies on a route, that route is selected too, so its
+     * profile can show where the waypoint is: the route already selected if it is on that one.
+     */
+    fun selectWaypoint(id: Long) {
+        _state.update { s ->
+            val focused = s.gpx?.focused
+            val route = s.previews.firstOrNull { it.index == focused && id in it.onRouteIds }
+                ?: s.previews.firstOrNull { id in it.onRouteIds }
+            s.copy(
+                selectedWaypointId = id,
+                gpx = if (route != null) s.gpx?.copy(focused = route.index) else s.gpx,
+            )
+        }
     }
 
     fun toggleItem(index: Int) {
@@ -577,7 +606,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
      * Custom pace of earlier versions carried over, so expected times stay the same.
      */
     private fun loadProfiles(): List<PacingProfile> {
-        PacingProfile.decode(prefs.getString(KEY_PROFILES, null)).takeIf { it.isNotEmpty() }?.let { return it }
+        val stored = PacingProfile.decode(prefs.getString(KEY_PROFILES, null))
+        if (stored.isNotEmpty()) {
+            // Pro is no longer standard: dropped if unchanged, otherwise kept as the user's own.
+            val proName = getApplication<Application>().getString(R.string.pace_PRO)
+            val updated = PacingProfile.withoutRetired(stored, proName)
+            if (updated !== stored) prefs.edit().putString(KEY_PROFILES, PacingProfile.encode(updated)).apply()
+            keepChosenProfile(updated)
+            return updated
+        }
         val breaks = prefs.getInt(KEY_BREAKS, 0)
         val list = PacingProfile.standard(breaks).toMutableList()
         if (prefs.contains(KEY_CUSTOM_UP) || prefs.getString(KEY_PACE, null) == PacingProfile.CUSTOM) {
@@ -590,7 +627,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             .putString(KEY_PROFILES, PacingProfile.encode(list))
             .remove(KEY_CUSTOM_UP).remove(KEY_CUSTOM_DOWN).remove(KEY_CUSTOM_KMH).remove(KEY_BREAKS)
             .apply()
+        keepChosenProfile(list)
         return list
+    }
+
+    /** A chosen profile that is gone (the retired Pro): SAC instead, the nearest in pace. */
+    private fun keepChosenProfile(list: List<PacingProfile>) {
+        val id = prefs.getString(KEY_PACE, null) ?: return
+        if (list.none { it.id == id }) {
+            val next = list.firstOrNull { it.id == PacingProfile.SAC } ?: list.first()
+            prefs.edit().putString(KEY_PACE, next.id).apply()
+        }
     }
 
     private fun saveProfiles(list: List<PacingProfile>) {
@@ -686,6 +733,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         CoursePreview(
                             i, c.name, c.distanceM, c.ascentM, c.descentM, c.hasElevation, c.seconds, c.points.size, shape,
                             drawn = c.drawn, turnsFound = c.turnsFound, onRouteIds = c.onRoute.map { k -> waypoints[k].id },
+                            onRouteAlongM = c.onRoute.indices.associate { j -> waypoints[c.onRoute[j]].id to c.onRouteAlongM[j] },
                         )
                     }
                 }

@@ -10,6 +10,8 @@
     <string name="home_bluetooth_off_body">Airplane mode is fine, as long as Bluetooth is on.</string>
     <string name="home_bluetooth_off_button">Turn on Bluetooth</string>
     <string name="home_choose_watch">Choose watch</string>
+    <string name="home_choose_title">Choose your watch</string>
+    <string name="home_choose_body">Pick the Garmin watch to send to. You can change it later in Settings.</string>
     <string name="home_test_connection">Test connection</string>
     <string name="home_disconnect">Disconnect</string>
     <string name="home_cancel">Cancel</string>
@@ -40,8 +42,7 @@
     <string name="gpx_error_aq_layout">This AlpineQuest file is stored in a way the app does not know, probably from another AlpineQuest version. Export it as GPX in AlpineQuest and share that.</string>
     <string name="gpx_error_aq_other">The app reads AlpineQuest routes and sets, not this type. Export it as GPX in AlpineQuest and share that.</string>
     <string name="gpx_no_items">Nothing to send in this file.</string>
-    <string name="gpx_track">Track</string>
-    <string name="gpx_route">Route</string>
+    <string name="course_title">Course</string>
     <string name="gpx_unnamed">(no name)</string>
     <string name="pace_label">Pacing</string>
     <string name="pace_FLAT">Flat</string>
@@ -56,8 +57,8 @@
         <item quantity="other">%1$d\u00A0profiles</item>
     </plurals>
     <plurals name="n_routes">
-        <item quantity="one">%1$d\u00A0route</item>
-        <item quantity="other">%1$d\u00A0routes</item>
+        <item quantity="one">%1$d\u00A0course</item>
+        <item quantity="other">%1$d\u00A0courses</item>
     </plurals>
     <plurals name="n_turns">
         <item quantity="one">%1$d\u00A0turn</item>
@@ -71,7 +72,6 @@
     <!-- Review -->
     <string name="review_open_map_app">Open in map app</string>
     <string name="review_no_map_app">No app on this phone opens GPX files.</string>
-    <string name="review_name_label">Name on the watch</string>
     <string name="review_waypoints_title">Waypoints</string>
     <string name="review_bluetooth_needed">Bluetooth is off or not allowed.</string>
     <string name="review_nothing_ticked">Nothing ticked</string>
@@ -93,14 +93,15 @@
 
     <!-- Turn instructions and named points -->
     <string name="turns_title">Turn instructions</string>
+    <string name="review_details">Details</string>
 
     <!-- Waypoints -->
     <string name="waypoint_add">Add waypoint</string>
-    <string name="waypoint_select_all">Select all</string>
-    <string name="waypoint_select_none">Select none</string>
+    <string name="waypoint_select_all">All</string>
+    <string name="waypoint_select_none">None</string>
     <string name="waypoint_remove">Remove waypoint</string>
-    <string name="waypoint_on_route">on the route</string>
-    <string name="waypoint_also_saved_sub">Available without the route</string>
+    <string name="waypoint_on_route">on the course</string>
+    <string name="waypoint_also_saved_sub">Available without the course</string>
     <string name="waypoint_edit">Edit waypoint</string>
     <string name="waypoint_save">Save</string>
     <string name="waypoint_outside_swiss">outside the Swiss grid</string>
@@ -123,10 +124,10 @@
     <string name="settings_watch">Watch</string>
     <string name="settings_help">Help</string>
     <string name="settings_about">About</string>
+    <string name="about_version">Version %1$s</string>
     <string name="about_licence">Licence</string>
     <string name="about_source">Source</string>
     <string name="about_credit">The watch protocol is based on Gadgetbridge, licensed under the AGPLv3.</string>
-    <string name="about_offline">No internet permission, no location permission, no background services.</string>
 
     <!-- Log -->
     <string name="log_share">Share log</string>
@@ -138,7 +139,7 @@
     <string name="picker_use">Use this watch</string>
     <string name="back">Back</string>
     <string name="home_open_file">Transfer file</string>
-    <string name="home_open_file_sub">Routes, tracks, waypoints</string>
+    <string name="home_open_file_sub">Tracks, routes, waypoints</string>
     <string name="home_add_waypoint_sub">Type or paste coordinates</string>
     <string name="home_continue">Continue</string>
     <string name="more_options">More options</string>
@@ -146,13 +147,13 @@
     <string name="sent_message">Sent %1$s</string>
     <string name="sent_where_courses">Watch: Navigation › Courses</string>
     <string name="sent_where_waypoints">Watch: Navigation › Saved Locations</string>
-    <string name="on_this_route">On this route</string>
+    <string name="on_this_route">On this course</string>
     <string name="done">Done</string>
     <string name="stop">Stop</string>
     <string name="waypoint_also_saved">Also in Saved Locations</string>
     <string name="picker_paired">Paired with this phone</string>
     <string name="settings_watch_details">Watch details</string>
-    <string name="settings_routes">Routes</string>
+    <string name="settings_routes">Courses</string>
     <string name="settings_debug_log">Debug log</string>
     <string name="about_title">OffGrid Courses %1$s</string>
     <string name="about_line">AGPL-3.0 · Based on Gadgetbridge</string>

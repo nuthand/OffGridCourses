@@ -31,13 +31,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -55,12 +53,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import io.github.nuthand.offgridcourses.Phase
 import io.github.nuthand.offgridcourses.R
 import io.github.nuthand.offgridcourses.UiState
-import io.github.nuthand.offgridcourses.ui.theme.Ok
 import io.github.nuthand.offgridcourses.ui.theme.Route
-import io.github.nuthand.offgridcourses.ui.theme.Warn
 
 /**
  * The start screen: the watch as a chip, and the two ways to start, a file or a waypoint typed in.
@@ -92,84 +87,74 @@ fun HomeScreen(
             )
         },
     ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            when {
-                !state.hasPermission -> NoticeCard(
-                    title = stringResource(R.string.home_permission_title),
-                    body = stringResource(R.string.home_permission_body),
-                    button = stringResource(R.string.home_permission_button),
-                    onClick = onRequestPermission,
-                )
+        Box(Modifier.fillMaxSize().padding(padding)) {
+            // Contour lines of a summit in the empty lower part, behind everything.
+            ContourBackdrop(Modifier.matchParentSize())
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                when {
+                    !state.hasPermission -> NoticeCard(
+                        title = stringResource(R.string.home_permission_title),
+                        body = stringResource(R.string.home_permission_body),
+                        button = stringResource(R.string.home_permission_button),
+                        onClick = onRequestPermission,
+                    )
 
-                !state.bluetoothOn -> NoticeCard(
-                    title = stringResource(R.string.home_bluetooth_off_title),
-                    body = stringResource(R.string.home_bluetooth_off_body),
-                    button = stringResource(R.string.home_bluetooth_off_button),
-                    onClick = onEnableBluetooth,
-                )
+                    !state.bluetoothOn -> NoticeCard(
+                        title = stringResource(R.string.home_bluetooth_off_title),
+                        body = stringResource(R.string.home_bluetooth_off_body),
+                        button = stringResource(R.string.home_bluetooth_off_button),
+                        onClick = onEnableBluetooth,
+                    )
 
-                else -> WatchChip(state, onChooseWatch)
-            }
-            Spacer(Modifier.height(12.dp))
+                    // Only before a watch is chosen; changing it later is done in Settings.
+                    state.watch == null -> NoticeCard(
+                        title = stringResource(R.string.home_choose_title),
+                        body = stringResource(R.string.home_choose_body),
+                        button = stringResource(R.string.home_choose_watch),
+                        onClick = onChooseWatch,
+                    )
 
-            // Equal heights: both tiles grow with the taller one when a subtitle wraps.
-            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                StartTile(
-                    icon = AppIcons.OpenFile,
-                    title = stringResource(R.string.home_open_file),
-                    subtitle = stringResource(R.string.home_open_file_sub),
-                    container = MaterialTheme.colorScheme.primary,
-                    content = MaterialTheme.colorScheme.onPrimary,
-                    onClick = onChooseFile,
-                    modifier = Modifier.weight(1f),
-                )
-                StartTile(
-                    icon = AppIcons.AddPin,
-                    title = stringResource(R.string.waypoint_add),
-                    subtitle = stringResource(R.string.home_add_waypoint_sub),
-                    container = MaterialTheme.colorScheme.primaryContainer,
-                    content = MaterialTheme.colorScheme.onPrimaryContainer,
-                    onClick = onAddWaypoint,
-                    modifier = Modifier.weight(1f),
-                )
-            }
+                    else -> {}
+                }
+                Spacer(Modifier.height(12.dp))
 
-            if (state.gpx != null || state.waypoints.isNotEmpty()) {
-                ContinueCard(state, onOpenReview)
+                // Equal heights: both tiles grow with the taller one when a subtitle wraps.
+                Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    StartTile(
+                        icon = AppIcons.OpenFile,
+                        title = stringResource(R.string.home_open_file),
+                        subtitle = stringResource(R.string.home_open_file_sub),
+                        container = MaterialTheme.colorScheme.primary,
+                        content = MaterialTheme.colorScheme.onPrimary,
+                        onClick = onChooseFile,
+                        modifier = Modifier.weight(1f),
+                    )
+                    StartTile(
+                        icon = AppIcons.AddPin,
+                        title = stringResource(R.string.waypoint_add),
+                        subtitle = stringResource(R.string.home_add_waypoint_sub),
+                        container = MaterialTheme.colorScheme.primaryContainer,
+                        content = MaterialTheme.colorScheme.onPrimaryContainer,
+                        onClick = onAddWaypoint,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+
+                if (state.gpx != null || state.waypoints.isNotEmpty()) {
+                    ContinueCard(state, onOpenReview)
+                }
             }
         }
     }
 }
 
 /** The chosen watch and whether it is connected; tap to choose another. */
-@Composable
-internal fun WatchChip(state: UiState, onClick: () -> Unit) {
-    val watch = state.watch
-    val dot: Color = when (state.phase) {
-        Phase.READY -> Ok
-        Phase.CONNECTING, Phase.WAITING, Phase.HANDSHAKE -> MaterialTheme.colorScheme.tertiary
-        Phase.FAILED -> Warn
-        else -> MaterialTheme.colorScheme.outline
-    }
-    AssistChip(
-        onClick = onClick,
-        label = { Text(watch?.name ?: stringResource(R.string.home_choose_watch)) },
-        leadingIcon = { Icon(AppIcons.Watch, contentDescription = null, modifier = Modifier.size(18.dp)) },
-        trailingIcon = if (watch != null) {
-            { Box(Modifier.size(8.dp).background(dot, CircleShape)) }
-        } else {
-            null
-        },
-    )
-}
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun StartTile(

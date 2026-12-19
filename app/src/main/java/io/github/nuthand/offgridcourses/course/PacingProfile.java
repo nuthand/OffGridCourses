@@ -27,14 +27,15 @@ import java.util.Locale;
 
 /**
  * A pacing profile: how fast the user walks, whether climbing counts, and the breaks added per
- * hour. Five standard profiles come with the app; all can be changed, removed and added to.
+ * hour. Four standard profiles come with the app; all can be changed, removed and added to.
  * Stored as plain lines in the settings, one profile per line.
  */
 public final class PacingProfile {
     public static final String FLAT = "FLAT";
     public static final String DAV = "DAV";
     public static final String SAC = "SAC";
-    public static final String PRO = "PRO";
+    /** The Pro profile, standard until 0.9.18; only used to update saved profiles. */
+    public static final String RETIRED_PRO = "PRO";
     public static final String SKI = "SKI";
     /** The profile made from the earlier Custom pace. */
     public static final String CUSTOM = "CUSTOM";
@@ -47,7 +48,7 @@ public final class PacingProfile {
     public static final int MAX_DOWN = 5000;
     public static final int MAX_BREAKS = 30;
 
-    private static final List<String> STANDARD_IDS = Arrays.asList(FLAT, DAV, SAC, PRO, SKI);
+    private static final List<String> STANDARD_IDS = Arrays.asList(FLAT, DAV, SAC, SKI);
 
     @NonNull public final String id;
     /** The user's name, or null for the app's own name of a standard profile (translated). */
@@ -80,8 +81,33 @@ public final class PacingProfile {
                 new PacingProfile(FLAT, null, 5, false, 300, 500, breakMinutes),
                 new PacingProfile(DAV, null, 4, true, 300, 500, breakMinutes),
                 new PacingProfile(SAC, null, 4, true, 400, 800, breakMinutes),
-                new PacingProfile(PRO, null, 6, true, 600, 1000, breakMinutes),
                 new PacingProfile(SKI, null, 4, true, 300, 1200, breakMinutes));
+    }
+
+    /**
+     * Saved profiles brought up to date. The Pro profile is no longer standard: dropped when it
+     * is as it came with the app (breaks aside), otherwise kept as the user's own under [proName],
+     * with the same id, so a route that uses it keeps it.
+     *
+     * @return the same list when there was nothing to update
+     */
+    @NonNull
+    public static List<PacingProfile> withoutRetired(@NonNull final List<PacingProfile> current,
+                                                     @NonNull final String proName) {
+        final List<PacingProfile> result = new ArrayList<>();
+        boolean changed = false;
+        for (final PacingProfile p : current) {
+            if (!p.id.equals(RETIRED_PRO) || p.name != null) {
+                result.add(p);
+            } else if (p.countClimb && p.kmPerHour == 6 && p.upPerHour == 600 && p.downPerHour == 1000) {
+                changed = true;
+            } else {
+                result.add(new PacingProfile(p.id, proName, p.kmPerHour, p.countClimb, p.upPerHour,
+                        p.downPerHour, p.breakMinutes));
+                changed = true;
+            }
+        }
+        return changed && !result.isEmpty() ? result : current;
     }
 
     public static boolean isStandard(@NonNull final String id) {

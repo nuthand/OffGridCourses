@@ -16,7 +16,9 @@
     along with this program.  If not, see <https://www.gnu.org/licenses/>. */
 package io.github.nuthand.offgridcourses.ui
 
+import android.content.ClipboardManager
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -24,20 +26,23 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.TextFieldLabelPosition
-import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
-import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -50,8 +55,11 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextFieldLabelPosition
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -63,18 +71,16 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.unit.dp
 import io.github.nuthand.offgridcourses.R
 import io.github.nuthand.offgridcourses.UiState
 import io.github.nuthand.offgridcourses.WaypointDraft
@@ -227,8 +233,9 @@ private fun CoordinateBox(
  * Adding or editing a waypoint, full screen: the format (decimal degrees, degrees and minutes
  * as Garmin shows them, degrees, minutes and seconds as AlpineQuest shows them, or the Swiss
  * grid), a box per part with the number pad, N/S and E/W buttons, then name and height. Paste
- * recognises copied coordinates, and a geo: link in copied text with its name. The position found
- * shows under the boxes as they are typed.
+ * coordinates, a button at the top shown while the clipboard holds text, recognises copied
+ * coordinates, and a geo: link in copied text with its name; a whole position pasted into one box
+ * is recognised the same way. The position found shows under the boxes as they are typed.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -259,6 +266,21 @@ fun WaypointEditorScreen(state: UiState, actions: WaypointActions) {
     var pasteFailed by remember { mutableStateOf(false) }
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
+    // Whether the clipboard holds text, from its description only: reading the text itself would
+    // make Android show its "pasted from clipboard" notice. Checked again when the screen gets
+    // the focus back, as the text may have been copied in another app meanwhile.
+    val context = LocalContext.current
+    val windowFocused = LocalWindowInfo.current.isWindowFocused
+    val clipboardManager = remember { context.getSystemService(ClipboardManager::class.java) }
+    var clipHasText by remember { mutableStateOf(clipboardManager.holdsText()) }
+    DisposableEffect(clipboardManager) {
+        val listener = ClipboardManager.OnPrimaryClipChangedListener { clipHasText = clipboardManager.holdsText() }
+        clipboardManager?.addPrimaryClipChangedListener(listener)
+        onDispose { clipboardManager?.removePrimaryClipChangedListener(listener) }
+    }
+    LaunchedEffect(windowFocused) {
+        if (windowFocused) clipHasText = clipboardManager.holdsText()
+    }
     val typed = Coordinates.fromParts(format, parts)
     val kept = carried
     val position = if (!edited && kept != null) kept else typed
@@ -279,6 +301,29 @@ fun WaypointEditorScreen(state: UiState, actions: WaypointActions) {
         parts = Coordinates.toParts(f, p.latitude, p.longitude)
         carried = p
         edited = false
+    }
+
+    /**
+     * Fills in what [text] holds: a geo: link (with its name and height) or coordinates in any of
+     * the formats. False when neither is found; nothing changes then.
+     */
+    fun applyPasted(text: String?): Boolean {
+        val link = GeoUri.fromText(text)
+        if (link != null) {
+            fill(format, Coordinates.LatLon.of(link.point.latitude, link.point.longitude))
+            link.name?.let { name = limitName(it) }
+            if (!link.point.elevation.isNaN()) heightState.setTextAndPlaceCursorAtEnd("${link.point.elevation.roundToInt()}")
+            return true
+        }
+        val detected = Coordinates.detect(text) ?: return false
+        parts = detected.parts
+        carried = detected.position
+        edited = false
+        if (detected.format != format) {
+            format = detected.format
+            actions.onSetFormat(detected.format)
+        }
+        return true
     }
 
     fun switchTo(f: Coordinates.Format) {
@@ -311,29 +356,6 @@ fun WaypointEditorScreen(state: UiState, actions: WaypointActions) {
                     }
                 },
                 actions = {
-                    IconButton(
-                        onClick = { scope.launch {
-                            // The clipboard is read in the background, as Android asks.
-                            val text = clipboard.getClipEntry()?.clipData
-                                ?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString()
-                            val link = GeoUri.fromText(text)
-                            val detected = if (link == null) Coordinates.detect(text) else null
-                            pasteFailed = link == null && detected == null
-                            if (link != null) {
-                                fill(format, Coordinates.LatLon.of(link.point.latitude, link.point.longitude))
-                                link.name?.let { name = limitName(it) }
-                                if (!link.point.elevation.isNaN()) heightState.setTextAndPlaceCursorAtEnd("${link.point.elevation.roundToInt()}")
-                            } else if (detected != null) {
-                                parts = detected.parts
-                                carried = detected.position
-                                edited = false
-                                if (detected.format != format) {
-                                    format = detected.format
-                                    actions.onSetFormat(detected.format)
-                                }
-                            }
-                        } },
-                    ) { Icon(AppIcons.Paste, contentDescription = stringResource(R.string.waypoint_paste)) }
                     Button(
                         onClick = { save() },
                         enabled = position != null && heightOk,
@@ -353,6 +375,25 @@ fun WaypointEditorScreen(state: UiState, actions: WaypointActions) {
                     .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
+                // First choice: paste a copied position. A filled (tonal) button, so it reads as an
+                // action and not as one more setting like the format row below it.
+                if (clipHasText) {
+                    FilledTonalButton(
+                        onClick = {
+                            scope.launch {
+                                // The clipboard is read in the background, as Android asks.
+                                val text = clipboard.getClipEntry()?.clipData
+                                    ?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString()
+                                pasteFailed = !applyPasted(text)
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Icon(AppIcons.Paste, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.waypoint_paste))
+                    }
+                }
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                     val formats = Coordinates.Format.values()
                     formats.forEachIndexed { i, f ->
@@ -400,6 +441,12 @@ fun WaypointEditorScreen(state: UiState, actions: WaypointActions) {
                                 CoordinateBox(
                                     value = value,
                                     onValueChange = { typedText ->
+                                        // A whole position pasted into one box (several characters at once):
+                                        // filled in as with Paste coordinates, if it is one.
+                                        if (typedText.length >= value.length + 6 && applyPasted(typedText)) {
+                                            pasteFailed = false
+                                            return@CoordinateBox
+                                        }
                                         val allowed = typedText.filter {
                                             it.isDigit() || (decimals && (it == '.' || it == ',')) ||
                                                 (format == Coordinates.Format.SWISS && (it == ' ' || it == '\''))
@@ -494,3 +541,7 @@ fun WaypointEditorScreen(state: UiState, actions: WaypointActions) {
         }
     }
 }
+
+/** Whether the clipboard holds text, from its description only, so it is not read. */
+private fun ClipboardManager?.holdsText(): Boolean =
+    this != null && hasPrimaryClip() && primaryClipDescription?.hasMimeType("text/*") == true

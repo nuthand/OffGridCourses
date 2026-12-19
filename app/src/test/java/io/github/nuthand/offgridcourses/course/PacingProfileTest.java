@@ -43,7 +43,7 @@ public class PacingProfileTest {
     public void standardProfilesGiveTheEarlierPresetTimes() {
         final List<PacingProfile> standard = PacingProfile.standard(0);
         // Same figures as the earlier presets: same time for a 12.44 km route with 1,234 m up and down.
-        for (final Pace old : new Pace[]{Pace.DAV, Pace.SAC, Pace.PRO, Pace.SKI}) {
+        for (final Pace old : new Pace[]{Pace.DAV, Pace.SAC, Pace.SKI}) {
             final double expected = old.seconds(12440, 1234, 1234);
             assertEquals(old.id, expected, byId(standard, old.id).seconds(12440, 1234, 1234), 0.001);
         }
@@ -79,7 +79,7 @@ public class PacingProfileTest {
             assertEquals(a.breakMinutes, b.breakMinutes);
         }
         // A tab in a name would break the line; it becomes a space.
-        assertEquals("Trail running", back.get(5).name);
+        assertEquals("Trail running", back.get(4).name);
         assertNull(back.get(0).name);
     }
 
@@ -96,13 +96,13 @@ public class PacingProfileTest {
                 new PacingProfile(PacingProfile.DAV, "Slow DAV", 3, true, 250, 400, 10),
                 new PacingProfile("P2", "Trail running", 9, true, 700, 1200, 0));
         final List<PacingProfile> reset = PacingProfile.resetStandard(current);
-        assertEquals(6, reset.size());
+        assertEquals(5, reset.size());
         assertEquals(PacingProfile.FLAT, reset.get(0).id);
         final PacingProfile dav = byId(reset, PacingProfile.DAV);
         assertNull(dav.name);
         assertEquals(300, dav.upPerHour);
         assertEquals(0, dav.breakMinutes);
-        assertEquals("P2", reset.get(5).id);
+        assertEquals("P2", reset.get(4).id);
     }
 
     @Test
@@ -117,5 +117,26 @@ public class PacingProfileTest {
         list.add(new PacingProfile("P6", "x", 4, false, 300, 500, 0));
         assertEquals("P7", PacingProfile.newId(list));
         assertFalse(PacingProfile.isStandard("P7"));
+    }
+
+    @Test
+    public void retiredProIsDroppedOrKeptAsOwn() {
+        final List<PacingProfile> saved = new java.util.ArrayList<>(PacingProfile.standard(5));
+        saved.add(3, new PacingProfile(PacingProfile.RETIRED_PRO, null, 6, true, 600, 1000, 5));
+        // Unchanged (breaks aside): dropped.
+        final List<PacingProfile> dropped = PacingProfile.withoutRetired(saved, "Pro");
+        assertEquals(4, dropped.size());
+        for (final PacingProfile p : dropped) {
+            assertTrue(p.id, !p.id.equals(PacingProfile.RETIRED_PRO));
+        }
+        // Changed: kept in its place, as the user's own, same id.
+        saved.set(3, new PacingProfile(PacingProfile.RETIRED_PRO, null, 7, true, 700, 1100, 0));
+        final List<PacingProfile> kept = PacingProfile.withoutRetired(saved, "Profi");
+        assertEquals(5, kept.size());
+        assertEquals("Profi", kept.get(3).name);
+        assertEquals(700, kept.get(3).upPerHour);
+        assertTrue(!PacingProfile.isStandard(kept.get(3).id));
+        // Nothing to update: the same list back.
+        assertTrue(PacingProfile.withoutRetired(dropped, "Pro") == dropped);
     }
 }

@@ -7,6 +7,8 @@
     <string name="home_bluetooth_off_body">Flugmodus ist kein Problem, solange Bluetooth an ist.</string>
     <string name="home_bluetooth_off_button">Bluetooth einschalten</string>
     <string name="home_choose_watch">Uhr wählen</string>
+    <string name="home_choose_title">Uhr wählen</string>
+    <string name="home_choose_body">Wähle die Garmin-Uhr, an die gesendet wird. Ändern kannst du das später in den Einstellungen.</string>
     <string name="home_test_connection">Verbindung testen</string>
     <string name="home_disconnect">Trennen</string>
     <string name="home_cancel">Abbrechen</string>
@@ -30,8 +32,7 @@
     <string name="gpx_error_aq_layout">Diese AlpineQuest-Datei ist auf eine Weise gespeichert, die die App nicht kennt, wahrscheinlich aus einer anderen AlpineQuest-Version. Exportiere sie in AlpineQuest als GPX und teile diese.</string>
     <string name="gpx_error_aq_other">Die App liest AlpineQuest-Routen und -Sets, nicht diesen Typ. Exportiere sie in AlpineQuest als GPX und teile diese.</string>
     <string name="gpx_no_items">In dieser Datei gibt es nichts zu senden.</string>
-    <string name="gpx_track">Track</string>
-    <string name="gpx_route">Route</string>
+    <string name="course_title">Strecke</string>
     <string name="gpx_unnamed">(ohne Namen)</string>
     <string name="pace_label">Tempo</string>
     <string name="pace_FLAT">Flach</string>
@@ -41,7 +42,6 @@
     <string name="send_what">%1$s senden</string>
     <string name="review_open_map_app">In Karten-App öffnen</string>
     <string name="review_no_map_app">Keine App auf diesem Telefon öffnet GPX-Dateien.</string>
-    <string name="review_name_label">Name auf der Uhr</string>
     <string name="review_waypoints_title">Wegpunkte</string>
     <string name="review_bluetooth_needed">Bluetooth ist aus oder nicht erlaubt.</string>
     <string name="review_nothing_ticked">Nichts ausgewählt</string>
@@ -57,12 +57,13 @@
     <string name="fail_not_ready">Nicht mit der Uhr verbunden.</string>
     <string name="fail_busy">Eine andere Datei wird noch gesendet.</string>
     <string name="turns_title">Abbiegehinweise</string>
+    <string name="review_details">Details</string>
     <string name="waypoint_add">Wegpunkt hinzufügen</string>
-    <string name="waypoint_select_all">Alle auswählen</string>
-    <string name="waypoint_select_none">Keine auswählen</string>
+    <string name="waypoint_select_all">Alle</string>
+    <string name="waypoint_select_none">Keine</string>
     <string name="waypoint_remove">Wegpunkt entfernen</string>
-    <string name="waypoint_on_route">auf der Route</string>
-    <string name="waypoint_also_saved_sub">Auch ohne die Route verfügbar</string>
+    <string name="waypoint_on_route">auf der Strecke</string>
+    <string name="waypoint_also_saved_sub">Auch ohne die Strecke verfügbar</string>
     <string name="waypoint_edit">Wegpunkt bearbeiten</string>
     <string name="waypoint_save">Speichern</string>
     <string name="waypoint_outside_swiss">außerhalb des Schweizer Gitters</string>
@@ -80,17 +81,17 @@
     <string name="settings_watch">Uhr</string>
     <string name="settings_help">Hilfe</string>
     <string name="settings_about">Über</string>
+    <string name="about_version">Version %1$s</string>
     <string name="about_licence">Lizenz</string>
     <string name="about_source">Quellcode</string>
     <string name="about_credit">Das Uhrenprotokoll basiert auf Gadgetbridge, lizenziert unter der AGPLv3.</string>
-    <string name="about_offline">Keine Internet-Berechtigung, keine Standort-Berechtigung, keine Hintergrunddienste.</string>
     <string name="log_share">Log teilen</string>
     <string name="picker_title">Uhr wählen</string>
     <string name="picker_none">Keine gekoppelten Bluetooth-Geräte gefunden. Kopple die Uhr zuerst mit Garmin Connect und komm dann zurück.</string>
     <string name="picker_use">Diese Uhr verwenden</string>
     <string name="back">Zurück</string>
     <string name="home_open_file">Datei übertragen</string>
-    <string name="home_open_file_sub">Routen, Tracks, Wegpunkte</string>
+    <string name="home_open_file_sub">Tracks, Routen, Wegpunkte</string>
     <string name="home_add_waypoint_sub">Koordinaten eingeben oder einfügen</string>
     <string name="home_continue">Weiter</string>
     <string name="more_options">Weitere Optionen</string>
@@ -98,13 +99,13 @@
     <string name="sent_message">%1$s gesendet</string>
     <string name="sent_where_courses">Uhr: Navigation › Strecken</string>
     <string name="sent_where_waypoints">Uhr: Navigation › Gespeicherte Positionen</string>
-    <string name="on_this_route">Auf dieser Route</string>
+    <string name="on_this_route">Auf dieser Strecke</string>
     <string name="done">Fertig</string>
     <string name="stop">Stopp</string>
     <string name="waypoint_also_saved">Auch in Gespeicherte Positionen</string>
     <string name="picker_paired">Mit diesem Telefon gekoppelt</string>
     <string name="settings_watch_details">Uhrdetails</string>
-    <string name="settings_routes">Routen</string>
+    <string name="settings_routes">Strecken</string>
     <string name="settings_debug_log">Debug-Log</string>
     <string name="about_title">OffGrid Courses %1$s</string>
     <string name="about_line">AGPL-3.0 · Basiert auf Gadgetbridge</string>
@@ -129,8 +130,8 @@
         <item quantity="other">%1$d\u00A0Profile</item>
     </plurals>
     <plurals name="n_routes">
-        <item quantity="one">%1$d\u00A0Route</item>
-        <item quantity="other">%1$d\u00A0Routen</item>
+        <item quantity="one">%1$d\u00A0Strecke</item>
+        <item quantity="other">%1$d\u00A0Strecken</item>
     </plurals>
     <plurals name="n_turns">
         <item quantity="one">%1$d\u00A0Abbiegung</item>

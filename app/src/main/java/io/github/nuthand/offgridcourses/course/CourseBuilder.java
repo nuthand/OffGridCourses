@@ -67,11 +67,13 @@ public final class CourseBuilder {
         @NonNull public final List<CourseFile.CoursePoint> coursePoints;
         /** Which of the offered named points lie on this course, by their position in the list given. */
         @NonNull public final List<Integer> onRoute;
+        /** For each of {@link #onRoute}: how far along the course it lies, in metres. */
+        @NonNull public final List<Double> onRouteAlongM;
 
         Course(@NonNull final String name, @NonNull final List<CourseFile.Point> points, final double distanceM,
                final double ascentM, final double descentM, final boolean hasElevation, final long seconds,
                final boolean drawn, final int turnsFound, @NonNull final List<CourseFile.CoursePoint> coursePoints,
-               @NonNull final List<Integer> onRoute) {
+               @NonNull final List<Integer> onRoute, @NonNull final List<Double> onRouteAlongM) {
             this.name = name;
             this.points = points;
             this.distanceM = distanceM;
@@ -83,6 +85,7 @@ public final class CourseBuilder {
             this.turnsFound = turnsFound;
             this.coursePoints = coursePoints;
             this.onRoute = onRoute;
+            this.onRouteAlongM = onRouteAlongM;
         }
 
         @NonNull
@@ -296,6 +299,7 @@ public final class CourseBuilder {
             }
         }
         final List<Integer> onRoute = new ArrayList<>();
+        final List<Double> onRouteAlongM = new ArrayList<>();
         for (int i = 0; i < named.size(); i++) {
             final CoursePoints.Named w = named.get(i);
             final CoursePoints.Placed placed = CoursePoints.place(w.latitude, w.longitude, kept, along);
@@ -303,6 +307,7 @@ public final class CourseBuilder {
                 continue;
             }
             onRoute.add(i);
+            onRouteAlongM.add(placed.distanceM);
             coursePoints.add(new CourseFile.CoursePoint(
                     FitWriter.semicircles(w.latitude), FitWriter.semicircles(w.longitude),
                     timeAt(points, along, placed.distanceM), Math.round(placed.distanceM * 100.0),
@@ -310,7 +315,7 @@ public final class CourseBuilder {
         }
         java.util.Collections.sort(coursePoints, (a, b) -> Long.compare(a.distanceCm, b.distanceCm));
         return new Course(name, points, distance, ascentTotal, descentTotal, hasElevation, seconds,
-                drawn, turnsFound, coursePoints, onRoute);
+                drawn, turnsFound, coursePoints, onRoute, onRouteAlongM);
     }
 
     /** The course time at a distance along it, between the times of the points either side. */

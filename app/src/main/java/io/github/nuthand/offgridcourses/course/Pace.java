@@ -29,10 +29,9 @@ public final class Pace {
     public static final Pace FLAT = new Pace("FLAT", 0, 0, 0);
     public static final Pace DAV = new Pace("DAV", 300, 500, 4);
     public static final Pace SAC = new Pace("SAC", 400, 800, 4);
-    public static final Pace PRO = new Pace("PRO", 600, 1000, 6);
     public static final Pace SKI = new Pace("SKI", 300, 1200, 4);
 
-    public static final Pace[] PRESETS = {FLAT, DAV, SAC, PRO, SKI};
+    public static final Pace[] PRESETS = {FLAT, DAV, SAC, SKI};
 
     @NonNull public final String id;
     /**

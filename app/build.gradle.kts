@@ -16,8 +16,8 @@ android {
         applicationId = "io.github.nuthand.offgridcourses"
         minSdk = 26
         targetSdk = 35
-        versionCode = 34
-        versionName = "0.9.14"
+        versionCode = 50
+        versionName = "1.0.1"
     }
 
     buildTypes {

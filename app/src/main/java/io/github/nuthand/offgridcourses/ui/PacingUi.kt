@@ -85,7 +85,6 @@ private val STANDARD_NAMES = mapOf(
     PacingProfile.FLAT to R.string.pace_FLAT,
     PacingProfile.DAV to R.string.pace_DAV,
     PacingProfile.SAC to R.string.pace_SAC,
-    PacingProfile.PRO to R.string.pace_PRO,
     PacingProfile.SKI to R.string.pace_SKI,
     PacingProfile.CUSTOM to R.string.pace_CUSTOM,
 )

@@ -1,43 +1,43 @@
 # OffGrid Courses
 
-Send routes, tracks and waypoints to your Garmin watch over Bluetooth, with no internet needed,
-and without relying on Garmin Connect or Garmin Explore.
+Send tracks, routes and waypoints to your Garmin watch. Works without internet, far from any phone signal, when you are offline in the backcountry.
 
-OffGrid Courses talks to the watch directly, so it works far from any phone signal. Garmin Connect stays installed and keeps working alongside it.
+OffGrid Courses talks to the watch directly. Garmin Connect stays installed and keeps working alongside it.
+No need for Garmin Explore.
 
 <table>
   <tr>
     <td><img src="docs/screenshots/1-home.jpg" width="240" alt="Home: transfer a file or add a waypoint"></td>
-    <td><img src="docs/screenshots/2-review.jpg" width="240" alt="A three-day file: map, elevation profile and the tracks to send"></td>
-    <td><img src="docs/screenshots/3-track-details.jpg" width="240" alt="Track details: name on the watch, pacing and turn instructions"></td>
+    <td><img src="docs/screenshots/2-review.jpg" width="240" alt="A three-day file: map, elevation profile and the courses to send"></td>
+    <td><img src="docs/screenshots/3-course-details.jpg" width="240" alt="Course details: name, pacing and turn instructions"></td>
   </tr>
   <tr>
-    <td align="center"><sub>Transfer a file or add a waypoint</sub></td>
-    <td align="center"><sub>Map and elevation of the selected day</sub></td>
-    <td align="center"><sub>Name, pacing and turn instructions</sub></td>
+    <td align="center"><sub>Transfer files and waypoints</sub></td>
+    <td align="center"><sub>Send individual courses</sub></td>
+    <td align="center"><sub>Edit course details</sub></td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/4-waypoints.jpg" width="240" alt="A track with waypoints, one of them on the route"></td>
+    <td><img src="docs/screenshots/4-waypoints.jpg" width="240" alt="A course with a selected waypoint shown on the map and the elevation profile"></td>
     <td><img src="docs/screenshots/5-edit-waypoint.jpg" width="240" alt="Waypoint editor with Swiss coordinates"></td>
     <td><img src="docs/screenshots/6-settings.jpg" width="240" alt="Settings: watch, pacing profiles and log"></td>
   </tr>
   <tr>
-    <td align="center"><sub>Waypoints, on the route or on their own</sub></td>
-    <td align="center"><sub>Coordinates in four formats, including Swiss</sub></td>
-    <td align="center"><sub>Watch, pacing profiles and log</sub></td>
+    <td align="center"><sub>Preview and include waypoints in your course</sub></td>
+    <td align="center"><sub>Add and edit waypoints with smart paste option</sub></td>
+    <td align="center"><sub>Settings screen</sub></td>
   </tr>
 </table>
 
-## What it does
+## Features
 
-- **Routes and tracks become courses** on the watch, with an elevation profile and an expected
-  time from the pacing profile you choose.
-- **Waypoints** go to the watch's saved locations. Waypoints within 50 m of a route become named
-  points in that course, which the watch announces as you approach them.
-- **Turn instructions** can be added to drawn routes, so the watch tells you where to pay attention.
-- **Preview before sending:** the route on a small map, its elevation profile, the name the watch
-  will show, and which tracks, routes and waypoints to send.
-- **Add a waypoint by hand:** type or paste coordinates in WGS 84 (lat/lon) or the Swiss grid
+- **Tracks and routes become courses** on the watch, with an elevation profile and an expected
+  time from the selected pacing profile.
+- **Waypoints** go to the watch's saved locations. Waypoints within 50 m of a course become named
+  points included in a course. Named points can be announced by the watch as you approach them.
+- **Turn instructions:** optional, the watch can alert you where to pay attention.
+- **Preview before sending:** each course on a small map with its elevation profile. The waypoint locations
+  can be reviewed by selecting them.
+- **Add a waypoint by hand:** type or (smart) paste coordinates in WGS 84 (lat/lon) or the Swiss grid
   (LV95 and LV03).
 - **Works fully offline, with minimal permissions:** no internet permission, no location permission, no account.
 
@@ -72,19 +72,19 @@ a real watch.
 Whatever you have, please [report how it went](#reporting-problems), working or not, so this list
 can say "tested".
 
-## How to use it
+## Instructions
 
 1. **Install the app** and open it. Allow Bluetooth access when asked: the app only uses it to
    reach the watch you already paired.
-2. **Choose your watch** from the devices paired with the phone.
+2. **Choose your watch** from the devices paired with the phone. You can change it later in Settings.
 3. **Transfer a file:** tap *Transfer file*, or share a file to OffGrid Courses from another app.
    Or tap *Add waypoint* to type or paste a position.
-4. **Check and send:** tick what you want on the watch, tap a route to change its name, pacing or
-   turn instructions, then tap *Send*.
+4. **Check and send:** tick what you want on the watch. Tap a name to see it on the map and
+   elevation profile; tap › to change a course's name, pacing or turn instructions. Then tap *Send*.
 5. **Find it on the watch:** courses under Navigation › Courses, waypoints under Navigation ›
    Saved Locations.
 
-## Supported files and positions
+## Supported files and coordinates
 
 | Source | What the app reads |
 |---|---|
@@ -92,23 +92,19 @@ can say "tested".
 | KML and KMZ | Lines and points, for example from Swiss Maps or Google Earth |
 | AlpineQuest | Routes (.rte) and waypoint sets (.set); other AlpineQuest files: export them as GPX |
 | Map apps | A location opened with OffGrid Courses (a geo: link), for example from AlpineQuest, or from OsmAnd via Share › Geo: |
-| Copied text | Copied text that contains a geo: link, using Paste in Add waypoint. Google Maps links work after converting them with the free app [GeoShare](https://f-droid.org/packages/page.ooooo.geoshare/), which needs internet for that step. |
+| Copied text | Copied text that contains a geo: link, using *Paste coordinates* in Add waypoint. Google Maps links work after converting them with the free app [GeoShare](https://f-droid.org/packages/page.ooooo.geoshare/), which needs internet for that step. |
 | Typed or pasted | WGS 84 as decimal degrees (`46.83288, 8.93419`), degrees and minutes (`N 46° 49.973′ E 8° 56.051′`) or degrees, minutes and seconds (`N 46° 49′ 58.37″ E 8° 56′ 3.08″`); Swiss grid LV95 (`2714094, 1187946`) or LV03 (`714094, 187946`) |
 
 Files are recognised by their contents, not their names.
 
 ## Good to know
 
+- **Garmin Connect sometimes needs the watch for a moment,** for example while it syncs. The app
+  then waits until it is done.
 - **Gadgetbridge cannot be connected at the same time.** The watch lets only one app at a time use
   its data channel, and Gadgetbridge reconnects as soon as it can. Uninstall it, or stop it from
   reconnecting, before using OffGrid Courses. Do not use Gadgetbridge's "Delete device": that also
   removes the phone's Bluetooth pairing, which Garmin Connect needs.
-- **Garmin Connect sometimes needs the watch for a moment,** for example while it syncs. The app
-  then waits until it is done ("Waiting for Garmin Connect to finish"), for up to a minute.
-- **Positions are exact;** the watch's own map can be off by tens of metres. A summit waypoint can
-  sit beside the summit drawn on the watch map, while navigation leads to the real summit.
-- **The connection only lasts while the app is open.** Leaving the app, or opening the file
-  picker, closes it ("Standby"); the app connects again when you send.
 
 ## Privacy
 
@@ -123,22 +119,21 @@ Files are recognised by their contents, not their names.
 ## Pacing
 
 The expected time on the watch, and the virtual partner, follow the pacing profile you choose
-for a route. The app comes with five:
+for a course. The app comes with four:
 
 | Profile | On the flat | Up per hour | Down per hour |
 |---|---|---|---|
 | Flat (default) | 5 km/h | elevation ignored | |
 | DAV (DIN 33466) | 4 km/h | 300 m | 500 m |
 | SAC | 4 km/h | 400 m | 800 m |
-| Pro | 6 km/h | 600 m | 1000 m |
 | Ski touring | 4 km/h | 300 m | 1200 m |
 
-All of them can be changed, removed and added to under Settings › Pacing profiles, each with its
-own breaks in minutes per hour. Reset to standard brings these five back.
+All of them can be changed, removed and added to under Settings › Pacing profiles, each with customizable
+breaks.
 
 When climbing counts, the DIN 33466 method is used: horizontal and vertical times are worked out
 separately, and half the smaller is added to the larger. Climb and descent count only changes of
-at least 5 m, and the time is spread over the route by effort, so steep parts get more of it.
+at least 5 m, and the time is spread over the course by effort, so steep parts get more of it.
 
 ## Languages
 
@@ -165,7 +160,7 @@ Please open an [issue](https://github.com/nuthand/OffGridCourses/issues) and inc
 
 ## Credits
 
-The Garmin protocol code is ported from [Gadgetbridge](https://codeberg.org/Freeyourgadget/Gadgetbridge),
+The relevant Garmin protocol code is ported from [Gadgetbridge](https://codeberg.org/Freeyourgadget/Gadgetbridge),
 the free and open source companion app for wearables. Their reverse-engineering work and their
 [protocol documentation](https://gadgetbridge.org/internals/specifics/garmin-protocol/) made this
 app possible. Ported files keep their original copyright headers and say that they were modified.

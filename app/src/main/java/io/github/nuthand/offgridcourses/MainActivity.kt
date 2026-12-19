@@ -94,6 +94,7 @@ class MainActivity : ComponentActivity() {
                         onChooseWatch = chooseWatch,
                         onOpenInMapApp = ::openInMapApp,
                         onFocusItem = viewModel::focusItem,
+                        onSelectWaypoint = viewModel::selectWaypoint,
                         onToggleItem = viewModel::toggleItem,
                         onSetName = viewModel::setName,
                         onSetPace = viewModel::setPace,
