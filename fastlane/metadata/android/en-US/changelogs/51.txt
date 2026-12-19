@@ -1,0 +1,2 @@
+- Gradle wrapper updated to 9.9.4, with a verified download checksum
+- Store description: no Connect IQ app needed on the watch
