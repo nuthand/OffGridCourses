@@ -1,6 +1,6 @@
 <p>Send tracks, routes and waypoints to your Garmin watch. Works without internet, far from any phone signal, when you are offline in the backcountry.</p>
 
-<p>OffGrid Courses talks to the watch directly over Bluetooth. Garmin Connect stays installed and keeps working alongside it. No need for Garmin Explore.</p>
+<p>OffGrid Courses talks to the watch directly over Bluetooth. Garmin Connect stays installed and keeps working alongside it. No need for Garmin Explore, and nothing to install on the watch: no Connect IQ app required.</p>
 
 <p><b>Features</b></p>
 <ul>
@@ -21,4 +21,4 @@
 
 <p>Languages: English, German, French, Italian, Dutch and Spanish.</p>
 
-<p>The Garmin protocol code is ported from Gadgetbridge. Garmin, Forerunner, Garmin Connect and Garmin Explore are trademarks of Garmin Ltd. This project is not affiliated with or endorsed by Garmin.</p>
+<p>The Garmin protocol code is ported from Gadgetbridge. Garmin, Forerunner, Garmin Connect, Garmin Explore and Connect IQ are trademarks of Garmin Ltd. This project is not affiliated with or endorsed by Garmin.</p>

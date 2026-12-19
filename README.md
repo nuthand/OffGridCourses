@@ -3,7 +3,7 @@
 Send tracks, routes and waypoints to your Garmin watch. Works without internet, far from any phone signal, when you are offline in the backcountry.
 
 OffGrid Courses talks to the watch directly. Garmin Connect stays installed and keeps working alongside it.
-No need for Garmin Explore.
+No need for Garmin Explore, and nothing to install on the watch: no Connect IQ app required.
 
 <table>
   <tr>
@@ -165,7 +165,7 @@ the free and open source companion app for wearables. Their reverse-engineering 
 [protocol documentation](https://gadgetbridge.org/internals/specifics/garmin-protocol/) made this
 app possible. Ported files keep their original copyright headers and say that they were modified.
 
-Garmin, Forerunner, Garmin Connect and Garmin Explore are trademarks of Garmin Ltd. This project is not affiliated
+Garmin, Forerunner, Garmin Connect, Garmin Explore and Connect IQ are trademarks of Garmin Ltd. This project is not affiliated
 with or endorsed by Garmin.
 
 ## Licence
