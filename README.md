@@ -39,8 +39,7 @@ No need for Garmin Explore, and nothing to install on the watch: no Connect IQ a
   can be reviewed by selecting them.
 - **Add a waypoint by hand:** type or (smart) paste coordinates in WGS 84 (lat/lon) or the Swiss grid
   (LV95 and LV03).
-- **Metric or imperial:** km and m, or miles and feet. The app starts with what the phone's region uses;
-  change it under Settings › Units. Updating from a version before 1.1 keeps metric.
+- **Metric or imperial:** km and m, or miles and feet. Change it under Settings › Units.
 - **Works fully offline, with minimal permissions:** no internet permission, no location permission, no account.
 
 ## Requirements
@@ -83,8 +82,6 @@ can say "tested".
    Or tap *Add waypoint* to type or paste a position.
 4. **Check and send:** tick what you want on the watch. Tap a name to see it on the map and
    elevation profile; tap › to change a course's name, pacing or turn instructions. Then tap *Send*.
-   The bar turns green when everything has arrived, and stays until you tap *Done* or change
-   something.
 5. **Find it on the watch:** courses under Navigation › Courses, waypoints under Navigation ›
    Saved Locations.
 
