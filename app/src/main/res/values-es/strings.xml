@@ -97,8 +97,8 @@
     <string name="more_options">Más opciones</string>
     <string name="review_open_other_file">Abrir otro archivo</string>
     <string name="sent_message">Enviado: %1$s</string>
-    <string name="sent_where_courses">Reloj: Navegación › Trayectos</string>
-    <string name="sent_where_waypoints">Reloj: Navegación › Ubicaciones guardadas</string>
+    <string name="sent_where_courses">Navegación › Trayectos</string>
+    <string name="sent_where_waypoints">Navegación › Ubicaciones guardadas</string>
     <string name="on_this_route">En este trayecto</string>
     <string name="done">Listo</string>
     <string name="stop">Detener</string>
@@ -121,10 +121,10 @@
     <string name="pacing_down">Bajada</string>
     <string name="pacing_breaks">Pausas</string>
     <string name="pacing_remove">Eliminar perfil</string>
-    <string name="pacing_summary_climb">%1$s km/h · ↑ %2$s · ↓ %3$s m/h</string>
-    <string name="pacing_summary_flat">%1$s km/h · desnivel ignorado</string>
+    <string name="pacing_summary_climb">%1$s · ↑ %2$s · ↓ %3$s</string>
+    <string name="pacing_summary_flat">%1$s · desnivel ignorado</string>
     <string name="pacing_summary_breaks">%1$s · %2$d min/h de pausa</string>
-    <string name="pacing_example_climb">10 km, %1$s m de subida</string>
+    <string name="pacing_example_climb">%1$s, %2$s de subida</string>
     <plurals name="n_profiles">
         <item quantity="one">%1$d\u00A0perfil</item>
         <item quantity="many">%1$d\u00A0perfiles</item>
@@ -145,4 +145,19 @@
         <item quantity="many">%1$d\u00A0waypoints</item>
         <item quantity="other">%1$d\u00A0waypoints</item>
     </plurals>
+    <string name="settings_units">Unidades</string>
+    <string name="units_metric">Métrico</string>
+    <string name="units_imperial">Imperial</string>
+    <string name="unit_kmh">km/h</string>
+    <string name="unit_m_per_h">m/h</string>
+    <string name="unit_ft_per_h">ft/h</string>
+    <string name="gpx_error_too_large">Este archivo es demasiado grande para ser un archivo de ruta.</string>
+    <string name="heights_incomplete">Faltan altitudes en parte de este trayecto, por lo que no se cuenta el desnivel.</string>
+    <string name="map_description">Vista previa del mapa, %1$s seleccionado</string>
+    <string name="profile_description">Perfil de elevación</string>
+    <string name="fail_stopped">Detenido antes de terminar.</string>
+    <string name="fail_convert">No se pudo crear un archivo para el reloj.</string>
+    <string name="fail_unsupported">este reloj no acepta este tipo de archivo</string>
+    <string name="unit_min_per_h">min/h</string>
+    <string name="sent_done">Listo</string>
 </resources>

@@ -223,6 +223,40 @@ public class RouteFilesTest {
     }
 
     @Test
+    public void aFileThatIsFarTooLargeIsNotReadWhole() throws Exception {
+        final long[] read = {0};
+        final java.io.InputStream endless = new java.io.InputStream() {
+            @Override public int read() {
+                read[0]++;
+                return 0;
+            }
+
+            @Override public int read(final byte[] b, final int off, final int len) {
+                read[0] += len;
+                return len;
+            }
+        };
+        try {
+            RouteFiles.readAll(endless);
+            throw new AssertionError("no limit");
+        } catch (final RouteFiles.ReadException e) {
+            assertEquals(RouteFiles.Problem.TOO_LARGE, e.problem);
+        }
+        assertTrue(read[0] < RouteFiles.MAX_FILE_BYTES + 100_000L);
+        final byte[] small = bytes("bench.gpx");
+        assertEquals(small.length, RouteFiles.readAll(new java.io.ByteArrayInputStream(small)).length);
+    }
+
+    @Test
+    public void aKmlPointAtAltitudeZeroHasNoHeight() throws Exception {
+        final String kml = "<kml><Placemark><name>A</name><Point><coordinates>8,46,0</coordinates></Point></Placemark>"
+                + "<Placemark><name>B</name><Point><coordinates>8,46,1200</coordinates></Point></Placemark></kml>";
+        final GpxFile f = RouteFiles.read(kml.getBytes(StandardCharsets.UTF_8), "x.kml").file;
+        assertTrue(Double.isNaN(f.waypoints.get(0).point.elevation));
+        assertEquals(1200, f.waypoints.get(1).point.elevation, 0);
+    }
+
+    @Test
     public void allItemsShareOneProjection() throws Exception {
         final GpxFile f = RouteFiles.read(bytes("swiss-two-tracks.gpx"), "x.gpx").file;
         final double[] c = RouteShape.centre(f.items);

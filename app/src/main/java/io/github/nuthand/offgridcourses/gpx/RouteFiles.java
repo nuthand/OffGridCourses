@@ -63,6 +63,8 @@ public final class RouteFiles {
         ALPINEQUEST_LAYOUT,
         /** Another AlpineQuest file type (track, single waypoint, area, landmark file). */
         ALPINEQUEST_OTHER,
+        /** Far larger than any route file, such as a video picked by mistake. */
+        TOO_LARGE,
     }
 
     public static final class ReadException extends Exception {
@@ -91,7 +93,20 @@ public final class RouteFiles {
     /** KMZ files are small; this stops a zip bomb from filling the phone's memory. */
     static final int MAX_KML_BYTES = 50 * 1024 * 1024;
 
+    /** The largest file the app opens; it is read into memory as a whole. */
+    public static final int MAX_FILE_BYTES = 50 * 1024 * 1024;
+
     private RouteFiles() {
+    }
+
+    /** All bytes of a file, stopping as soon as it is larger than {@link #MAX_FILE_BYTES}. */
+    @NonNull
+    public static byte[] readAll(@NonNull final InputStream in) throws IOException, ReadException {
+        final byte[] bytes = readUpTo(in, MAX_FILE_BYTES);
+        if (bytes == null) {
+            throw new ReadException(Problem.TOO_LARGE, "More than " + MAX_FILE_BYTES + " bytes", null);
+        }
+        return bytes;
     }
 
     @NonNull
@@ -184,12 +199,22 @@ public final class RouteFiles {
     }
 
     private static byte[] readLimited(final InputStream in) throws IOException {
+        final byte[] bytes = readUpTo(in, MAX_KML_BYTES);
+        if (bytes == null) {
+            throw new IOException("KML too large");
+        }
+        return bytes;
+    }
+
+    /** Everything in the stream, or null when that is more than max bytes. */
+    @Nullable
+    static byte[] readUpTo(final InputStream in, final int max) throws IOException {
         final ByteArrayOutputStream out = new ByteArrayOutputStream();
         final byte[] buffer = new byte[16384];
         int n;
         while ((n = in.read(buffer)) > 0) {
-            if (out.size() + n > MAX_KML_BYTES) {
-                throw new IOException("KML too large");
+            if (out.size() + n > max) {
+                return null;
             }
             out.write(buffer, 0, n);
         }

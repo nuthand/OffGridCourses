@@ -61,9 +61,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -91,7 +94,6 @@ import io.github.nuthand.offgridcourses.ui.theme.Warn
 import java.nio.charset.StandardCharsets
 import java.util.Locale
 import kotlin.math.abs
-import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
 /** What the waypoint editor can do. */
@@ -145,6 +147,21 @@ private val FORMAT_LABELS = mapOf(
     Coordinates.Format.DEG_MIN to R.string.waypoint_format_deg_min,
     Coordinates.Format.DEG_MIN_SEC to R.string.waypoint_format_deg_min_sec,
     Coordinates.Format.SWISS to R.string.waypoint_format_swiss,
+)
+
+/** Keeps the boxes when Android makes the screen anew, for example after turning the phone. */
+private val PartsSaver = Saver<Coordinates.Parts, ArrayList<String>>(
+    save = { ArrayList(listOf(it.latHemi, it.lonHemi) + it.a + it.b) },
+    restore = { v ->
+        val boxes = (v.size - 2) / 2
+        Coordinates.Parts(v[0], v[1], v.subList(2, 2 + boxes).toTypedArray(), v.subList(2 + boxes, v.size).toTypedArray())
+    },
+)
+
+/** The same for a position, or none. */
+private val PositionSaver = Saver<Coordinates.LatLon?, DoubleArray>(
+    save = { if (it == null) doubleArrayOf() else doubleArrayOf(it.latitude, it.longitude) },
+    restore = { if (it.size == 2) Coordinates.LatLon.of(it[0], it[1]) else null },
 )
 
 /** A copy of the boxes with one box changed: coordinate 0 is latitude (or east), 1 longitude (or north). */
@@ -243,8 +260,8 @@ fun WaypointEditorScreen(state: UiState, actions: WaypointActions) {
     val editing: WaypointDraft? = state.editingId?.let { id -> state.waypoints.firstOrNull { it.id == id } }
     val initialFormat = state.coordinateFormat
     // Kept here while the editor is open; the view model only remembers the format for next time.
-    var format by remember(editing?.id) { mutableStateOf(initialFormat) }
-    var parts by remember(editing?.id) {
+    var format by rememberSaveable(editing?.id) { mutableStateOf(initialFormat) }
+    var parts by rememberSaveable(editing?.id, stateSaver = PartsSaver) {
         mutableStateOf(
             if (editing != null) Coordinates.toParts(initialFormat, editing.latitude, editing.longitude)
             else Coordinates.Parts.empty(initialFormat),
@@ -253,16 +270,20 @@ fun WaypointEditorScreen(state: UiState, actions: WaypointActions) {
     // The exact position the boxes were filled from (editing, Paste, a format switch). As long as
     // no box is changed it is used as it is, so switching formats back and forth loses nothing,
     // also outside the Swiss grid's area.
-    var carried by remember(editing?.id) { mutableStateOf(editing?.let { Coordinates.LatLon.of(it.latitude, it.longitude) }) }
-    var edited by remember(editing?.id) { mutableStateOf(false) }
-    var name by remember(editing?.id) { mutableStateOf(editing?.name ?: actions.nextName()) }
+    var carried by rememberSaveable(editing?.id, stateSaver = PositionSaver) { mutableStateOf(editing?.let { Coordinates.LatLon.of(it.latitude, it.longitude) }) }
+    var edited by rememberSaveable(editing?.id) { mutableStateOf(false) }
+    var name by rememberSaveable(editing?.id) { mutableStateOf(editing?.name ?: actions.nextName()) }
     // The height box uses the state-based text field: only that one can keep its label up in
-    // the frame while empty, with the "m" hint showing.
-    val heightState = remember(editing?.id) {
-        TextFieldState(editing?.elevation?.takeIf { !it.isNaN() }?.let { "${it.roundToInt()}" } ?: "")
+    // the frame while empty, with the "m" (or "ft") hint showing. It is typed in the units shown;
+    // a height that was not changed keeps its exact value in metres.
+    val units = LocalUnits.current
+    val heightText = editing?.elevation?.takeIf { !it.isNaN() }?.let { units.heightInput(it) } ?: ""
+    // Kept per unit system: what was typed in metres means something else in feet.
+    val heightState = key(units.imperial) {
+        rememberSaveable(editing?.id, saver = TextFieldState.Saver) { TextFieldState(heightText) }
     }
     val height = heightState.text.toString()
-    var alsoSaved by remember(editing?.id) { mutableStateOf(editing?.alsoSaved ?: false) }
+    var alsoSaved by rememberSaveable(editing?.id) { mutableStateOf(editing?.alsoSaved ?: false) }
     var pasteFailed by remember { mutableStateOf(false) }
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
@@ -289,7 +310,8 @@ fun WaypointEditorScreen(state: UiState, actions: WaypointActions) {
         val en = Coordinates.wgs84ToSwiss(position.latitude, position.longitude)
         !Coordinates.plausibleSwiss(en[0], en[1])
     }
-    val heightValue = height.trim().replace(',', '.').toDoubleOrNull()
+    val heightValue = if (editing != null && height == heightText) editing.elevation
+        else height.trim().replace(',', '.').toDoubleOrNull()?.let(units::heightToMetres)
     val heightOk = height.isBlank() || (heightValue != null && heightValue in -500.0..9000.0)
     val routeName = editing?.let { actions.routeOf(it.id) }
 
@@ -312,7 +334,9 @@ fun WaypointEditorScreen(state: UiState, actions: WaypointActions) {
         if (link != null) {
             fill(format, Coordinates.LatLon.of(link.point.latitude, link.point.longitude))
             link.name?.let { name = limitName(it) }
-            if (!link.point.elevation.isNaN()) heightState.setTextAndPlaceCursorAtEnd("${link.point.elevation.roundToInt()}")
+            if (!link.point.elevation.isNaN()) {
+                heightState.setTextAndPlaceCursorAtEnd(units.heightInput(link.point.elevation))
+            }
             return true
         }
         val detected = Coordinates.detect(text) ?: return false
@@ -496,8 +520,8 @@ fun WaypointEditorScreen(state: UiState, actions: WaypointActions) {
                     // The label stays in the frame, as in the mockup, also while the box is empty.
                     labelPosition = TextFieldLabelPosition.Cutout(isAlwaysMinimized = true),
                     label = { Text(stringResource(R.string.waypoint_height)) },
-                    placeholder = { Text("m") },
-                    suffix = { if (height.isNotEmpty()) Text("m") },
+                    placeholder = { Text(units.heightUnit) },
+                    suffix = { if (height.isNotEmpty()) Text(units.heightUnit) },
                     isError = !heightOk,
                     lineLimits = TextFieldLineLimits.SingleLine,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),

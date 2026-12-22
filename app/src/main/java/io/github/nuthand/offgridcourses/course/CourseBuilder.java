@@ -32,15 +32,20 @@ import io.github.nuthand.offgridcourses.gpx.GpxFile;
  * <ul>
  *     <li>points on the same spot as the previous one are dropped, so time always moves forward;</li>
  *     <li>distances follow the WGS84 ellipsoid, as in Gadgetbridge;</li>
+ *     <li>short gaps in the heights are filled from the points around them;</li>
  *     <li>climb and descent count only changes of at least 5 m, so elevation jitter between
  *         points does not add up to metres that are not there;</li>
  *     <li>the total time comes from the chosen pace, and is spread over the points by each
- *         stretch's share of the effort, so the watch expects slower progress on steep parts.</li>
+ *         stretch's share of the effort, so the watch expects slower progress on steep parts;</li>
+ *     <li>a recording with several points per second of walking is thinned to about one per
+ *         second, the shortest step the watch's times can hold.</li>
  * </ul>
  */
 public final class CourseBuilder {
     public static final double MIN_STEP_M = 0.1;
     public static final double ELEVATION_THRESHOLD_M = 5.0;
+    /** How far the times may run behind before points are left out, in seconds. */
+    static final long MAX_LAG_S = 5;
     /**
      * Course names longer than this many UTF-8 bytes are shortened. The Forerunner 945 shows at most
      * 32 characters, which is also the longest name it lets you type on the watch.
@@ -58,6 +63,8 @@ public final class CourseBuilder {
         public final double ascentM;
         public final double descentM;
         public final boolean hasElevation;
+        /** Heights are missing on too long a part of the line, so climb is not counted at all. */
+        public final boolean heightsIncomplete;
         public final long seconds;
         /** Drawn by hand (a route, or points far apart), so turn instructions make sense. */
         public final boolean drawn;
@@ -71,7 +78,7 @@ public final class CourseBuilder {
         @NonNull public final List<Double> onRouteAlongM;
 
         Course(@NonNull final String name, @NonNull final List<CourseFile.Point> points, final double distanceM,
-               final double ascentM, final double descentM, final boolean hasElevation, final long seconds,
+               final double ascentM, final double descentM, final boolean hasElevation, final boolean heightsIncomplete, final long seconds,
                final boolean drawn, final int turnsFound, @NonNull final List<CourseFile.CoursePoint> coursePoints,
                @NonNull final List<Integer> onRoute, @NonNull final List<Double> onRouteAlongM) {
             this.name = name;
@@ -80,6 +87,7 @@ public final class CourseBuilder {
             this.ascentM = ascentM;
             this.descentM = descentM;
             this.hasElevation = hasElevation;
+            this.heightsIncomplete = heightsIncomplete;
             this.seconds = seconds;
             this.drawn = drawn;
             this.turnsFound = turnsFound;
@@ -205,7 +213,7 @@ public final class CourseBuilder {
                                @NonNull final List<CoursePoints.Named> named) {
         final List<GpxFile.Point> kept = new ArrayList<>(item.points.size());
         final List<Double> steps = new ArrayList<>(item.points.size());
-        for (final GpxFile.Point p : item.points) {
+        for (final GpxFile.Point p : Heights.fill(item.points)) {
             if (kept.isEmpty()) {
                 kept.add(p);
                 steps.add(0.0);
@@ -227,6 +235,7 @@ public final class CourseBuilder {
         for (final GpxFile.Point p : kept) {
             hasElevation &= p.hasElevation();
         }
+        final boolean heightsIncomplete = !hasElevation && Heights.incomplete(kept);
         final double[] climb = new double[n];
         final double[] descent = new double[n];
         double ascentTotal = 0;
@@ -258,44 +267,55 @@ public final class CourseBuilder {
         final double totalSeconds = pace.seconds(distance, ascentTotal, descentTotal) * (1.0 + breakMinutesPerHour / 60.0);
 
         final long start = FitWriter.fitTime(startUnixMillis);
+        final double[] along = new double[n];
+        for (int k = 1; k < n; k++) {
+            along[k] = along[k - 1] + steps.get(k);
+        }
+        // The points that go to the watch, how far along each lies, and the time at every point kept.
         final List<CourseFile.Point> points = new ArrayList<>(n);
+        final double[] pointAlong = new double[n];
+        final long[] clock = new long[n];
         double cumulativeEffort = 0;
-        double cumulativeDistance = 0;
         long previousTime = start - 1;
         for (int k = 0; k < n; k++) {
             if (k > 0) {
                 cumulativeEffort += effort[k];
-                cumulativeDistance += steps.get(k);
             }
             final double share = effortTotal > 0 ? cumulativeEffort / effortTotal : (double) k / (n - 1);
             long time = start + Math.round(totalSeconds * share);
             if (time <= previousTime) {
-                time = previousTime + 1; // every record moves forward in time
+                // Every record moves forward in time. A few close points may run ahead of the clock;
+                // with many, some are left out, or the whole course would take too long.
+                if (previousTime + 1 - time > MAX_LAG_S && k < n - 1) {
+                    clock[k] = previousTime;
+                    continue;
+                }
+                time = previousTime + 1;
             }
+            clock[k] = time;
+            pointAlong[points.size()] = along[k];
             previousTime = time;
             final GpxFile.Point p = kept.get(k);
             points.add(new CourseFile.Point(
                     FitWriter.semicircles(p.latitude),
                     FitWriter.semicircles(p.longitude),
                     time,
-                    Math.round(cumulativeDistance * 100.0),
+                    Math.round(along[k] * 100.0),
                     hasElevation ? p.elevation : Double.NaN));
         }
-        final long seconds = points.get(n - 1).time - start;
+        final long seconds = points.get(points.size() - 1).time - start;
 
         // Turns and named points, in order along the course.
-        final double[] along = new double[n];
-        for (int k = 1; k < n; k++) {
-            along[k] = along[k - 1] + steps.get(k);
-        }
         final boolean drawn = CoursePoints.isDrawn(item.kind, distance, n);
         final List<CourseFile.CoursePoint> coursePoints = new ArrayList<>();
         final List<CoursePoints.Turn> turns = CoursePoints.turns(kept, along);
         final int turnsFound = turns.size();
         if (drawn ? withTurns : withTrackTurns) {
             for (final CoursePoints.Turn t : turns) {
-                final CourseFile.Point p = points.get(t.index);
-                coursePoints.add(new CourseFile.CoursePoint(p.latitude, p.longitude, p.time, p.distanceCm, t.type, null));
+                final GpxFile.Point p = kept.get(t.index);
+                coursePoints.add(new CourseFile.CoursePoint(
+                        FitWriter.semicircles(p.latitude), FitWriter.semicircles(p.longitude),
+                        clock[t.index], Math.round(along[t.index] * 100.0), t.type, null));
             }
         }
         final List<Integer> onRoute = new ArrayList<>();
@@ -310,11 +330,11 @@ public final class CourseBuilder {
             onRouteAlongM.add(placed.distanceM);
             coursePoints.add(new CourseFile.CoursePoint(
                     FitWriter.semicircles(w.latitude), FitWriter.semicircles(w.longitude),
-                    timeAt(points, along, placed.distanceM), Math.round(placed.distanceM * 100.0),
+                    timeAt(points, pointAlong, placed.distanceM), Math.round(placed.distanceM * 100.0),
                     CoursePoints.TYPE_GENERIC, CoursePoints.pointName(w.name)));
         }
         java.util.Collections.sort(coursePoints, (a, b) -> Long.compare(a.distanceCm, b.distanceCm));
-        return new Course(name, points, distance, ascentTotal, descentTotal, hasElevation, seconds,
+        return new Course(name, points, distance, ascentTotal, descentTotal, hasElevation, heightsIncomplete, seconds,
                 drawn, turnsFound, coursePoints, onRoute, onRouteAlongM);
     }
 

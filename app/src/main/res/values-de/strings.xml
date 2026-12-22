@@ -97,8 +97,8 @@
     <string name="more_options">Weitere Optionen</string>
     <string name="review_open_other_file">Andere Datei öffnen</string>
     <string name="sent_message">%1$s gesendet</string>
-    <string name="sent_where_courses">Uhr: Navigation › Strecken</string>
-    <string name="sent_where_waypoints">Uhr: Navigation › Gespeicherte Positionen</string>
+    <string name="sent_where_courses">Navigation › Strecken</string>
+    <string name="sent_where_waypoints">Navigation › Gespeicherte Positionen</string>
     <string name="on_this_route">Auf dieser Strecke</string>
     <string name="done">Fertig</string>
     <string name="stop">Stopp</string>
@@ -121,10 +121,10 @@
     <string name="pacing_down">Abwärts</string>
     <string name="pacing_breaks">Pausen</string>
     <string name="pacing_remove">Profil entfernen</string>
-    <string name="pacing_summary_climb">%1$s km/h · ↑ %2$s · ↓ %3$s m/h</string>
-    <string name="pacing_summary_flat">%1$s km/h · Höhe ignoriert</string>
+    <string name="pacing_summary_climb">%1$s · ↑ %2$s · ↓ %3$s</string>
+    <string name="pacing_summary_flat">%1$s · Höhe ignoriert</string>
     <string name="pacing_summary_breaks">%1$s · %2$d min/h Pausen</string>
-    <string name="pacing_example_climb">10 km, %1$s m aufwärts</string>
+    <string name="pacing_example_climb">%1$s, %2$s aufwärts</string>
     <plurals name="n_profiles">
         <item quantity="one">%1$d\u00A0Profil</item>
         <item quantity="other">%1$d\u00A0Profile</item>
@@ -141,4 +141,19 @@
         <item quantity="one">%1$d\u00A0Wegpunkt</item>
         <item quantity="other">%1$d\u00A0Wegpunkte</item>
     </plurals>
+    <string name="settings_units">Einheiten</string>
+    <string name="units_metric">Metrisch</string>
+    <string name="units_imperial">Imperial</string>
+    <string name="unit_kmh">km/h</string>
+    <string name="unit_m_per_h">m/h</string>
+    <string name="unit_ft_per_h">ft/h</string>
+    <string name="gpx_error_too_large">Diese Datei ist zu groß für eine Routendatei.</string>
+    <string name="heights_incomplete">Auf einem Teil dieser Strecke fehlen Höhenangaben, daher werden Höhenmeter nicht eingerechnet.</string>
+    <string name="map_description">Kartenvorschau, %1$s ausgewählt</string>
+    <string name="profile_description">Höhenprofil</string>
+    <string name="fail_stopped">Vor dem Ende abgebrochen.</string>
+    <string name="fail_convert">Daraus ließ sich keine Datei für die Uhr erstellen.</string>
+    <string name="fail_unsupported">diese Uhr nimmt diese Art von Datei nicht an</string>
+    <string name="unit_min_per_h">min/h</string>
+    <string name="sent_done">Fertig</string>
 </resources>

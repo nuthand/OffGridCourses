@@ -19,8 +19,11 @@ package io.github.nuthand.offgridcourses
 import android.Manifest
 import android.bluetooth.BluetoothAdapter
 import android.content.ActivityNotFoundException
+import android.content.BroadcastReceiver
 import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.os.Build
 import android.net.Uri
 import android.os.Bundle
@@ -32,12 +35,17 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalView
+import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.nuthand.offgridcourses.log.TransferLog
 import io.github.nuthand.offgridcourses.ui.HomeScreen
+import io.github.nuthand.offgridcourses.ui.LocalUnits
 import io.github.nuthand.offgridcourses.ui.PacingActions
 import io.github.nuthand.offgridcourses.ui.PacingProfileEditScreen
 import io.github.nuthand.offgridcourses.ui.PacingProfilesScreen
@@ -53,6 +61,16 @@ import io.github.nuthand.offgridcourses.ui.theme.OffGridTheme
 class MainActivity : ComponentActivity() {
     private val viewModel: MainViewModel by viewModels()
 
+    /** Bluetooth turned on or off while the app is open, for example from the notification shade. */
+    private val bluetoothReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            when (intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR)) {
+                BluetoothAdapter.STATE_ON -> viewModel.onBluetoothChanged(true)
+                BluetoothAdapter.STATE_OFF -> viewModel.onBluetoothChanged(false)
+            }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         TransferLog.init(this)
         super.onCreate(savedInstanceState)
@@ -63,6 +81,13 @@ class MainActivity : ComponentActivity() {
             OffGridTheme {
                 val state by viewModel.state.collectAsStateWithLifecycle()
                 val screen by viewModel.screen.collectAsStateWithLifecycle()
+
+                // The app disconnects when the screen goes off, so it stays on while sending.
+                val view = LocalView.current
+                DisposableEffect(view, state.sending) {
+                    view.keepScreenOn = state.sending
+                    onDispose { view.keepScreenOn = false }
+                }
 
                 val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
                     viewModel.refresh()
@@ -105,6 +130,7 @@ class MainActivity : ComponentActivity() {
                         onAddWaypoint = viewModel::openAddWaypoint,
                         onSend = viewModel::sendChecked,
                         onCancel = viewModel::disconnect,
+                        onSentDone = viewModel::dismissSent,
                     )
                 }
 
@@ -112,10 +138,11 @@ class MainActivity : ComponentActivity() {
                     SettingsActions(
                         onBack = { viewModel.back() },
                         onChooseWatch = chooseWatch,
-                        onConnect = viewModel::connect,
+                        onConnect = { viewModel.connect() },
                         onDisconnect = viewModel::disconnect,
                         onOpenProfiles = viewModel::openProfiles,
                         onSetDebugLog = viewModel::setDebugLog,
+                        onSetUnits = viewModel::setUnits,
                         onShareLog = {
                             try {
                                 startActivity(TransferLog.shareIntent(this))
@@ -138,45 +165,47 @@ class MainActivity : ComponentActivity() {
 
                 BackHandler(enabled = screen != Screen.HOME) { viewModel.back() }
 
-                when (screen) {
-                    Screen.PICKER -> WatchPickerScreen(
-                        watches = viewModel.bondedWatches(),
-                        currentAddress = state.watch?.address,
-                        onPick = {
-                            viewModel.selectWatch(it)
-                            viewModel.back()
-                        },
-                        onBack = { viewModel.back() },
-                    )
+                CompositionLocalProvider(LocalUnits provides state.units.units) {
+                    when (screen) {
+                        Screen.PICKER -> WatchPickerScreen(
+                            watches = viewModel.bondedWatches(),
+                            currentAddress = state.watch?.address,
+                            onPick = {
+                                viewModel.selectWatch(it)
+                                viewModel.back()
+                            },
+                            onBack = { viewModel.back() },
+                        )
 
-                    Screen.REVIEW -> ReviewScreen(state, reviewActions)
+                        Screen.REVIEW -> ReviewScreen(state, reviewActions)
 
-                    Screen.EDITOR -> WaypointEditorScreen(state, waypointActions)
+                        Screen.EDITOR -> WaypointEditorScreen(state, waypointActions)
 
-                    Screen.SETTINGS -> SettingsScreen(state, settingsActions)
+                        Screen.SETTINGS -> SettingsScreen(state, settingsActions)
 
-                    Screen.PROFILES -> PacingProfilesScreen(state, pacingActions)
+                        Screen.PROFILES -> PacingProfilesScreen(state, pacingActions)
 
-                    Screen.PROFILE_EDIT -> PacingProfileEditScreen(state, pacingActions)
+                        Screen.PROFILE_EDIT -> PacingProfileEditScreen(state, pacingActions)
 
-                    Screen.HOME -> HomeScreen(
-                        state = state,
-                        onRequestPermission = {
-                            if (Build.VERSION.SDK_INT >= 31) permissionLauncher.launch(Manifest.permission.BLUETOOTH_CONNECT)
-                        },
-                        onEnableBluetooth = {
-                            try {
-                                enableBluetoothLauncher.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE))
-                            } catch (e: SecurityException) {
-                                TransferLog.w("App", "Cannot ask to turn on Bluetooth: $e")
-                            }
-                        },
-                        onChooseWatch = chooseWatch,
-                        onChooseFile = chooseFile,
-                        onOpenReview = { viewModel.show(Screen.REVIEW) },
-                        onOpenSettings = { viewModel.show(Screen.SETTINGS) },
-                        onAddWaypoint = viewModel::startNewWaypoint,
-                    )
+                        Screen.HOME -> HomeScreen(
+                            state = state,
+                            onRequestPermission = {
+                                if (Build.VERSION.SDK_INT >= 31) permissionLauncher.launch(Manifest.permission.BLUETOOTH_CONNECT)
+                            },
+                            onEnableBluetooth = {
+                                try {
+                                    enableBluetoothLauncher.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE))
+                                } catch (e: SecurityException) {
+                                    TransferLog.w("App", "Cannot ask to turn on Bluetooth: $e")
+                                }
+                            },
+                            onChooseWatch = chooseWatch,
+                            onChooseFile = chooseFile,
+                            onOpenReview = { viewModel.show(Screen.REVIEW) },
+                            onOpenSettings = { viewModel.show(Screen.SETTINGS) },
+                            onAddWaypoint = viewModel::startNewWaypoint,
+                        )
+                    }
                 }
             }
         }
@@ -191,7 +220,8 @@ class MainActivity : ComponentActivity() {
     /** A route file shared to the app (Share) or opened with it (Open with), or a location (geo: link). */
     private fun handleIntent(intent: Intent?) {
         if (intent?.action == Intent.ACTION_VIEW && intent.data?.scheme.equals("geo", ignoreCase = true)) {
-            viewModel.addGeoLink(intent.dataString)
+            // Opened again from the recent apps: that waypoint was added the first time.
+            if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) viewModel.addGeoLink(intent.dataString)
             return
         }
         val uri: Uri? = when (intent?.action) {
@@ -218,6 +248,14 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        // Exported, as this comes from Android's Bluetooth app; only the system may send it.
+        ContextCompat.registerReceiver(
+            this, bluetoothReceiver, IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED), ContextCompat.RECEIVER_EXPORTED,
+        )
+    }
+
     override fun onResume() {
         super.onResume()
         viewModel.onForeground()
@@ -225,6 +263,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
+        unregisterReceiver(bluetoothReceiver)
         // No background work: leaving the app ends the connection. Garmin Connect is unaffected.
         if (!isChangingConfigurations) viewModel.disconnect()
     }

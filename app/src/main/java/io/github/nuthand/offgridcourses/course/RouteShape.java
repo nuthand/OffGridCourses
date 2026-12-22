@@ -141,8 +141,10 @@ public final class RouteShape {
 
     /** Like {@link #of(List, int, int)}, projected around a given centre. */
     @NonNull
-    public static RouteShape of(@NonNull final List<GpxFile.Point> points, final int maxLinePoints, final int maxProfilePoints,
+    public static RouteShape of(@NonNull final List<GpxFile.Point> original, final int maxLinePoints, final int maxProfilePoints,
                                 final double lat0, final double lon0) {
+        // With short gaps in the heights filled, as in the course itself.
+        final List<GpxFile.Point> points = Heights.fill(original);
         final int n = points.size();
         if (n == 0) {
             return new RouteShape(new float[0], new float[0], new float[0], new float[0], lat0, lon0);
@@ -171,7 +173,7 @@ public final class RouteShape {
                 final GpxFile.Point b = points.get(i);
                 cumulative[i] = cumulative[i - 1] + Geo.distance(a.latitude, a.longitude, b.latitude, b.longitude);
             }
-            final int[] profile = pick(n, maxProfilePoints);
+            final int[] profile = withExtremes(pick(n, maxProfilePoints), points);
             dist = new float[profile.length];
             elev = new float[profile.length];
             for (int i = 0; i < profile.length; i++) {
@@ -180,6 +182,42 @@ public final class RouteShape {
             }
         }
         return new RouteShape(xs, ys, dist, elev, lat0, lon0);
+    }
+
+    /**
+     * The picked indexes with the lowest and highest point among them, so the heights shown are the
+     * real ones: each takes the place of the nearest pick, never the first or last.
+     */
+    private static int[] withExtremes(final int[] picked, final List<GpxFile.Point> points) {
+        if (picked.length == points.size() || picked.length < 4) {
+            return picked;
+        }
+        int low = 0;
+        int high = 0;
+        for (int i = 1; i < points.size(); i++) {
+            if (points.get(i).elevation < points.get(low).elevation) low = i;
+            if (points.get(i).elevation > points.get(high).elevation) high = i;
+        }
+        final int taken = replaceNearest(picked, low, -1);
+        replaceNearest(picked, high, taken);
+        java.util.Arrays.sort(picked);
+        return picked;
+    }
+
+    /** Puts an index in place of the nearest one, except the ends and one position; returns where. */
+    private static int replaceNearest(final int[] picked, final int index, final int except) {
+        int best = -1;
+        for (int i = 0; i < picked.length; i++) {
+            if (picked[i] == index) {
+                return i;
+            }
+            if (i > 0 && i < picked.length - 1 && i != except
+                    && (best < 0 || Math.abs(picked[i] - index) < Math.abs(picked[best] - index))) {
+                best = i;
+            }
+        }
+        picked[best] = index;
+        return best;
     }
 
     /** Evenly spread indexes into 0..n-1, always with the first and last. */

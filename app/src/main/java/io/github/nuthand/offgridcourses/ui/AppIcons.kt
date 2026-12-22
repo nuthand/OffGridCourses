@@ -85,6 +85,15 @@ internal object AppIcons {
         outline("Turn", "M7 20V10a3 3 0 0 1 3-3h9", "M15 3l4 4-4 4")
     }
 
+    /** A ruler: units. */
+    val Ruler: ImageVector by lazy {
+        outline(
+            "Ruler",
+            "M3 15.5L15.5 3 21 8.5 8.5 21z",
+            "M7 11.5l2 2", "M10 8.5l2 2", "M13 5.5l2 2",
+        )
+    }
+
     /** A clipboard: paste. */
     val Paste: ImageVector by lazy {
         outline("Paste", "M9 3h6v4H9z", "M16 5h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2")

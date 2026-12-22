@@ -1,0 +1,6 @@
+- Miles and feet: choose under Settings › Units. After updating, metric stays as it was
+- A green bar stays after sending, until you tap Done
+- Stopping a send no longer leaves the app stuck, and trying again sends only the rest
+- Waypoints you add are kept until sent, and turning the phone keeps what you typed
+- Tracks with a few missing heights, or very many points, get the right time
+- Pasted coordinates: O is read as west in French, Spanish and Italian

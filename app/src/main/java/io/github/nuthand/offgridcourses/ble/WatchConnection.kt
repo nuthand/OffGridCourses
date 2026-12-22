@@ -182,7 +182,8 @@ class WatchConnection(
 
     fun connect() {
         handler.post {
-            TransferLog.i(TAG, "Connecting to ${device.address}")
+            TransferLog.i(TAG, "Connecting")
+            TransferLog.d(TAG, "Watch address ${device.address}")
             setPhase(Phase.CONNECTING, null)
             gatt = device.connectGatt(appContext, false, callback, BluetoothDevice.TRANSPORT_LE)
             handler.postDelayed(handshakeTimeout, HANDSHAKE_TIMEOUT_MS)
@@ -209,16 +210,22 @@ class WatchConnection(
         }
     }
 
-    /** Asks for the data channel again, after the watch said another app is using it. */
-    private val retryLink = Runnable {
-        if (!closing) enqueue(Op.Run("retry link") { link?.start() })
-    }
-
     private val handshakeTimeout = Runnable {
         if (phase != Phase.READY) {
             TransferLog.w(TAG, "No complete handshake after ${HANDSHAKE_TIMEOUT_MS / 1000} s")
             failAndDisconnect(FAIL_NO_ANSWER)
         }
+    }
+
+    /** Asks for the data channel again, after the watch said another app is using it. */
+    private val retryLink = Runnable { askAgain() }
+
+    private fun askAgain() {
+        if (closing) return
+        // No answer at all to this counts as a failure, or the app would wait for ever.
+        handler.removeCallbacks(handshakeTimeout)
+        handler.postDelayed(handshakeTimeout, HANDSHAKE_TIMEOUT_MS)
+        enqueue(Op.Run("retry link") { link?.start() })
     }
 
     private fun failAndDisconnect(reason: String) {
@@ -509,6 +516,11 @@ class WatchConnection(
         const val FAIL_NOT_GARMIN = "not_garmin"
         const val FAIL_NOT_READY = "not_ready"
         const val FAIL_BUSY = "busy"
+
+        /** Stopped by the user, or by leaving the app. */
+        const val FAIL_STOPPED = "stopped"
+        /** The course or waypoints could not be made into a file. */
+        const val FAIL_CONVERT = "convert"
 
         private val CCCD: UUID = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
 

@@ -49,6 +49,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
@@ -71,8 +72,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SheetValue
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -82,10 +81,10 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -102,6 +101,10 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -116,6 +119,7 @@ import io.github.nuthand.offgridcourses.MainViewModel
 import io.github.nuthand.offgridcourses.Phase
 import io.github.nuthand.offgridcourses.R
 import io.github.nuthand.offgridcourses.UiState
+import io.github.nuthand.offgridcourses.UploadState
 import io.github.nuthand.offgridcourses.WaypointDraft
 import io.github.nuthand.offgridcourses.course.CourseBuilder
 import io.github.nuthand.offgridcourses.course.CoursePoints
@@ -125,13 +129,8 @@ import io.github.nuthand.offgridcourses.ui.theme.Ok
 import io.github.nuthand.offgridcourses.ui.theme.Route
 import io.github.nuthand.offgridcourses.ui.theme.Warn
 import java.nio.charset.StandardCharsets
-import java.util.Locale
-import kotlin.math.floor
-import kotlin.math.log10
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.pow
-import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 /** What the review screen can do. */
@@ -154,6 +153,8 @@ class ReviewActions(
     val onAddWaypoint: () -> Unit,
     val onSend: () -> Unit,
     val onCancel: () -> Unit,
+    /** Dismisses the message that everything was sent. */
+    val onSentDone: () -> Unit,
 )
 
 /**
@@ -167,23 +168,10 @@ fun ReviewScreen(state: UiState, actions: ReviewActions) {
     val loaded = state.gpx
     val gpx = loaded?.gpx
     var menuOpen by remember { mutableStateOf(false) }
-    var sheetFor by remember { mutableStateOf<Int?>(null) }
-    val snackbar = remember { SnackbarHostState() }
-
-    // After a successful send, say so once, with where to find it on the watch.
-    val upload = state.upload
-    val sentText = upload?.takeIf { it.finished && it.success }?.let {
-        stringResource(R.string.sent_message, it.summary) + "\n" + stringResource(
-            if (it.withCourses) R.string.sent_where_courses else R.string.sent_where_waypoints,
-        )
-    }
-    LaunchedEffect(upload) {
-        if (sentText != null) snackbar.showSnackbar(sentText, withDismissAction = true)
-    }
+    var sheetFor by rememberSaveable { mutableStateOf<Int?>(null) }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
                 title = {
@@ -264,6 +252,7 @@ fun ReviewScreen(state: UiState, actions: ReviewActions) {
                             RouteFiles.Problem.ALPINEQUEST_LAYOUT -> R.string.gpx_error_aq_layout
                             RouteFiles.Problem.ALPINEQUEST_OTHER -> R.string.gpx_error_aq_other
                             RouteFiles.Problem.NOT_READABLE -> R.string.gpx_error
+                            RouteFiles.Problem.TOO_LARGE -> R.string.gpx_error_too_large
                         },
                     ),
                 )
@@ -323,6 +312,7 @@ private fun ItemList(state: UiState, actions: ReviewActions, onOpenRoute: (Int) 
     val loaded = state.gpx
     val items = loaded?.gpx?.items.orEmpty()
     val onRoute = state.previews.flatMap { it.onRouteIds }.toSet()
+    val units = LocalUnits.current
     // With several routes, the one shown in colour on the map is marked here too.
     val several = items.size > 1
     Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
@@ -370,7 +360,7 @@ private fun ItemList(state: UiState, actions: ReviewActions, onOpenRoute: (Int) 
                     onToggle = { actions.onToggleWaypoint(w.id) },
                     icon = { Icon(AppIcons.Pin, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
                     title = w.name,
-                    subtitle = if (w.elevation.isNaN()) null else "${w.elevation.roundToInt()}\u00A0m",
+                    subtitle = if (w.elevation.isNaN()) null else units.height(w.elevation),
                     badge = if (w.id in onRoute) stringResource(R.string.waypoint_on_route) else null,
                     selected = state.selectedWaypointId == w.id,
                     onSelect = { actions.onSelectWaypoint(w.id) },
@@ -406,8 +396,9 @@ private fun RowDivider() {
 /** "7.34 km · ↑ 850 m · 4:01 h · 17 turns", short enough for one line. */
 @Composable
 private fun routeSummary(p: CoursePreview, turnsOn: Boolean): String {
-    val parts = mutableListOf("${formatKm(p.distanceM)}\u00A0km")
-    if (p.hasElevation) parts += "↑\u00A0${p.ascentM.roundToInt()}\u00A0m"
+    val units = LocalUnits.current
+    val parts = mutableListOf(units.distance(p.distanceM))
+    if (p.hasElevation) parts += "↑\u00A0" + units.height(p.ascentM)
     parts += "${formatDuration(p.seconds)}\u00A0h"
     if (turnsOn && p.turnsFound > 0) parts += pluralStringResource(R.plurals.n_turns, p.turnsFound, p.turnsFound)
     return parts.joinToString(" · ")
@@ -438,7 +429,8 @@ private fun ListRow(
             .padding(start = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Checkbox(checked = checked, onCheckedChange = { onToggle() })
+        // Named after its item, for screen readers.
+        Checkbox(checked = checked, onCheckedChange = { onToggle() }, modifier = Modifier.semantics { contentDescription = title })
         Row(
             Modifier
                 .weight(1f)
@@ -519,9 +511,14 @@ private fun RouteSheet(state: UiState, loaded: LoadedGpx, preview: CoursePreview
         NameField(loaded.loadId, loaded.focused, loaded.names[loaded.focused] ?: preview.name, actions.onSetName)
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Figure("${formatKm(preview.distanceM)}\u00A0km")
-            Figure(if (preview.hasElevation) "↑\u00A0${preview.ascentM.roundToInt()}\u00A0m" else "↑\u00A0–")
-            Figure(if (preview.hasElevation) "↓\u00A0${preview.descentM.roundToInt()}\u00A0m" else "↓\u00A0–")
+            val units = LocalUnits.current
+            Figure(units.distance(preview.distanceM))
+            Figure(if (preview.hasElevation) "↑\u00A0" + units.height(preview.ascentM) else "↑\u00A0–")
+            Figure(if (preview.hasElevation) "↓\u00A0" + units.height(preview.descentM) else "↓\u00A0–")
+        }
+
+        if (preview.heightsIncomplete) {
+            Text(stringResource(R.string.heights_incomplete), style = MaterialTheme.typography.bodySmall, color = Warn)
         }
 
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -657,7 +654,8 @@ private fun PaceItem(name: String, note: String, onClick: () -> Unit) {
 
 /**
  * Always at the bottom: Send with what will go, or the progress while sending, with the watch
- * underneath. Problems that stop sending are said here in one line.
+ * underneath. Problems that stop sending are said here in one line. After sending, the full bar
+ * stays until Done is tapped or something is changed.
  */
 @Composable
 private fun SendBar(state: UiState, actions: ReviewActions) {
@@ -673,6 +671,14 @@ private fun SendBar(state: UiState, actions: ReviewActions) {
                 .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            // First of all, so it stays also when Bluetooth goes off or the app connects again.
+            if (state.allSent && upload != null) {
+                SentStatus(upload)
+                Button(onClick = actions.onSentDone, modifier = Modifier.fillMaxWidth().height(56.dp)) {
+                    Text(stringResource(R.string.sent_done))
+                }
+                return@Column
+            }
             val connecting = state.phase == Phase.CONNECTING || state.phase == Phase.WAITING || state.phase == Phase.HANDSHAKE
             when {
                 !state.hasPermission || !state.bluetoothOn -> Text(
@@ -743,6 +749,41 @@ private fun SendBar(state: UiState, actions: ReviewActions) {
     }
 }
 
+/** Everything arrived: the full bar, now green, with what was sent and where it is on the watch. */
+@Composable
+private fun SentStatus(upload: UploadState) {
+    Column(
+        // Read out by a screen reader when it appears.
+        Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Icon(Icons.Filled.Check, contentDescription = null, tint = Ok, modifier = Modifier.size(20.dp))
+            Text(
+                stringResource(R.string.sent_message, upload.summary),
+                style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.weight(1f),
+            )
+            Text("100%", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        LinearProgressIndicator(progress = { 1f }, modifier = Modifier.fillMaxWidth(), color = Ok)
+        listOfNotNull(
+            if (upload.withCourses) R.string.sent_where_courses else null,
+            if (upload.withWaypoints) R.string.sent_where_waypoints else null,
+        ).forEach {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Icon(
+                    AppIcons.Watch,
+                    contentDescription = stringResource(R.string.settings_watch),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp),
+                )
+                Text(stringResource(it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
 // ---- Route preview ----
 
 /**
@@ -769,6 +810,7 @@ private fun RoutePreview(
     val pointColor = MaterialTheme.colorScheme.primary
     val inkColor = MaterialTheme.colorScheme.onSurface
     val density = LocalDensity.current
+    val units = LocalUnits.current
     // All shapes and waypoints share one projection, so their bounds can simply be combined.
     val wx = waypoints.map { projection.x(it.latitude, it.longitude) }
     val wy = waypoints.map { projection.y(it.latitude, it.longitude) }
@@ -776,10 +818,12 @@ private fun RoutePreview(
     val maxX = (previews.map { it.shape.maxX } + wx).maxOrNull() ?: 0f
     val minY = (previews.map { it.shape.minY } + wy).minOrNull() ?: 0f
     val maxY = (previews.map { it.shape.maxY } + wy).maxOrNull() ?: 0f
+    val description = selected?.let { stringResource(R.string.map_description, it.name) }.orEmpty()
     BoxWithConstraints(
         Modifier
             .fillMaxWidth()
             .height(230.dp)
+            .semantics { contentDescription = description }
             .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(16.dp))
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(16.dp)),
     ) {
@@ -798,7 +842,7 @@ private fun RoutePreview(
         fun sx(x: Float) = wPx / 2 + (x - cx) * scale
         fun sy(y: Float) = midY - (y - cy) * scale
 
-        val barMetres = niceLength(wPx / 4 / scale)
+        val barMetres = units.scaleLength(wPx / 4 / scale)
         val barPx = (barMetres * scale).toFloat()
 
         val reach = with(density) { 24.dp.toPx() }
@@ -886,7 +930,7 @@ private fun RoutePreview(
             drawPath(arrow, inkColor)
         }
         Text(
-            formatScale(barMetres),
+            units.scaleLabel(barMetres),
             style = MaterialTheme.typography.labelSmall,
             modifier = Modifier
                 .align(Alignment.BottomStart)
@@ -965,26 +1009,6 @@ private fun DrawScope.drawPin(tip: Offset, color: Color, icon: PinIcon) {
     }
 }
 
-/** 1, 2 or 5 times a power of ten, not longer than [metres]. */
-private fun niceLength(metres: Float): Double {
-    if (metres <= 0f || metres.isNaN() || metres.isInfinite()) return 1.0
-    val power = 10.0.pow(floor(log10(metres.toDouble())))
-    val f = metres / power
-    return power * when {
-        f >= 5 -> 5.0
-        f >= 2 -> 2.0
-        else -> 1.0
-    }
-}
-
-private fun formatScale(metres: Double): String =
-    if (metres >= 1000) {
-        val km = metres / 1000
-        if (km == floor(km)) "${km.toInt()}\u00A0km" else String.format(Locale.getDefault(), "%.1f\u00A0km", km)
-    } else {
-        "${metres.roundToInt()}\u00A0m"
-    }
-
 /** The selected waypoint on the profile: where along the route it lies, and its own height if known. */
 private class ProfileMarker(val name: String, val alongM: Double, val routeM: Double, val elevationM: Double)
 
@@ -994,6 +1018,7 @@ private class ProfileMarker(val name: String, val alongM: Double, val routeM: Do
  */
 @Composable
 private fun ElevationProfile(shape: RouteShape, marker: ProfileMarker? = null) {
+    val units = LocalUnits.current
     val fill = Route.copy(alpha = 0.18f)
     val line = Route
     val pointColor = MaterialTheme.colorScheme.primary
@@ -1001,10 +1026,12 @@ private fun ElevationProfile(shape: RouteShape, marker: ProfileMarker? = null) {
     val measurer = rememberTextMeasurer()
     val nameStyle = MaterialTheme.typography.labelMedium.copy(color = pointColor, fontWeight = FontWeight.Medium)
     val detailStyle = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val description = stringResource(R.string.profile_description)
     Box(
         Modifier
             .fillMaxWidth()
             .height(110.dp)
+            .semantics { contentDescription = description }
             .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(16.dp))
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(16.dp)),
     ) {
@@ -1044,7 +1071,7 @@ private fun ElevationProfile(shape: RouteShape, marker: ProfileMarker? = null) {
                 drawCircle(pointColor, radius = 4.5.dp.toPx(), center = dot)
                 // Name, and below it distance and height: beside the dot, on the side with more room.
                 val height = if (marker.elevationM.isNaN()) lineElev.toDouble() else marker.elevationM
-                val detail = "${formatKm(marker.alongM)}\u00A0km · ${height.roundToInt()}\u00A0m"
+                val detail = units.distance(marker.alongM) + " · " + units.height(height)
                 val gap = 9.dp.toPx()
                 val onLeft = dot.x > size.width / 2
                 val room = (if (onLeft) dot.x else size.width - dot.x) - gap
@@ -1071,27 +1098,25 @@ private fun ElevationProfile(shape: RouteShape, marker: ProfileMarker? = null) {
         }
         val muted = MaterialTheme.colorScheme.onSurfaceVariant
         Text(
-            "${shape.maxElevM.roundToInt()}\u00A0m",
+            units.height(shape.maxElevM.toDouble()),
             style = MaterialTheme.typography.labelSmall,
             color = muted,
             modifier = Modifier.align(Alignment.TopStart).padding(start = 12.dp, top = 4.dp),
         )
         Text(
-            "${shape.minElevM.roundToInt()}\u00A0m",
+            units.height(shape.minElevM.toDouble()),
             style = MaterialTheme.typography.labelSmall,
             color = muted,
             modifier = Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = 4.dp),
         )
         Text(
-            formatKm(shape.profileDistM[shape.profileDistM.size - 1].toDouble()) + "\u00A0km",
+            units.distance(shape.profileDistM[shape.profileDistM.size - 1].toDouble()),
             style = MaterialTheme.typography.labelSmall,
             color = muted,
             modifier = Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 4.dp),
         )
     }
 }
-
-private fun formatKm(metres: Double): String = String.format(Locale.getDefault(), "%.2f", metres / 1000.0)
 
 /**
  * "30 waypoints" with All and None. The count always stays on one line; when the buttons do not

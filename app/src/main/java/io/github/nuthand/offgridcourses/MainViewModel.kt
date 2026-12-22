@@ -51,9 +51,13 @@ import java.io.File
 import java.util.Locale
 import io.github.nuthand.offgridcourses.protocol.GarminCapability
 import io.github.nuthand.offgridcourses.protocol.WatchSession
+import io.github.nuthand.offgridcourses.ui.UnitChoice
+import io.github.nuthand.offgridcourses.ui.systemLocale
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 
 /** A device bonded to this phone that could be the watch. */
@@ -98,6 +102,8 @@ data class UploadState(
     /** The batch included waypoints, so the message can say where to find them on the watch. */
     val withWaypoints: Boolean = false,
     val withCourses: Boolean = true,
+    /** Different for every press of Send. */
+    val batchId: Long = 0,
 ) {
     val percent: Int get() = if (totalBytes > 0) (100L * sentBytes / totalBytes).toInt() else 0
 }
@@ -133,6 +139,8 @@ data class CoursePreview(
     val ascentM: Double,
     val descentM: Double,
     val hasElevation: Boolean,
+    /** Heights are missing on too long a part, so climb is not counted. */
+    val heightsIncomplete: Boolean = false,
     val seconds: Long,
     val points: Int,
     val shape: RouteShape,
@@ -158,6 +166,8 @@ data class WaypointDraft(
     val fromFile: Boolean,
     /** On a route it goes into the course; this also sends it as a saved location. */
     val alsoSaved: Boolean = false,
+    /** Already on the watch; only for waypoints that are not from a file. */
+    val sent: Sent = Sent.NO,
 )
 
 /** The screens of the app. */
@@ -195,15 +205,21 @@ data class UiState(
      */
     val selectedWaypointId: Long? = null,
     val coordinateFormat: Coordinates.Format = Coordinates.Format.DECIMAL,
+    /** Metric or imperial on screen. */
+    val units: UnitChoice = UnitChoice.METRIC,
     /** A location from another app could not be read. */
     val locationProblem: Boolean = false,
     /** Send was pressed while not connected: send as soon as the handshake is done. */
     val sendWhenReady: Boolean = false,
+    /** Something was changed since Send was pressed, so there may be more to send afterwards. */
+    val changedWhileSending: Boolean = false,
 ) {
     /** The profile routes are timed with. */
     val profile: PacingProfile get() = profiles.firstOrNull { it.id == paceId } ?: profiles.first()
     val focusedPreview: CoursePreview? get() = gpx?.let { g -> previews.firstOrNull { it.index == g.focused } }
     val sending: Boolean get() = upload?.finished == false || sendWhenReady
+    /** Everything arrived; stays so until Done is tapped or something is changed. */
+    val allSent: Boolean get() = !sending && upload?.success == true
     val checkedWaypoints: List<WaypointDraft> get() = waypoints.filter { it.checked }
 
     /** Whether this track or route goes with turn instructions. */
@@ -219,12 +235,6 @@ data class UiState(
     }
     /** The review screen has something to show. */
     val hasContent: Boolean get() = gpx != null || waypoints.isNotEmpty() || locationProblem
-}
-
-/** One upload in a batch. */
-private sealed interface SendJob {
-    data class Course(val index: Int) : SendJob
-    data class Waypoints(val ids: List<Long>) : SendJob
 }
 
 @SuppressLint("MissingPermission") // Every Bluetooth call is guarded by hasPermission().
@@ -245,7 +255,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun show(screen: Screen) {
         if (_screen.value == screen) return
         if (screen == Screen.HOME) backStack.clear() else backStack.addLast(_screen.value)
-        _screen.value = screen
+        goTo(screen)
         if (screen == Screen.REVIEW) connectIfIdle()
     }
 
@@ -270,8 +280,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     /** Back from a screen; false when on the home screen, so the app closes. */
     fun back(): Boolean {
         if (_screen.value == Screen.HOME) return false
-        _screen.value = backStack.removeLastOrNull() ?: Screen.HOME
+        goTo(backStack.removeLastOrNull() ?: Screen.HOME)
         return true
+    }
+
+    private fun goTo(screen: Screen) {
+        _screen.value = screen
+        if (screen == Screen.HOME) {
+            _state.update { it.leftForHome() }
+            updatePreviews()
+        }
     }
 
     private var connection: WatchConnection? = null
@@ -280,16 +298,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     @Volatile
     private var connectionToken: Any? = null
 
-    /** Uploads still to come in the current batch, and the one under way. */
-    private val sendQueue = ArrayDeque<SendJob>()
-    private var currentJob: SendJob? = null
-    private var batchSize = 0
-    private var batchSummary = ""
-    private var batchWaypoints = false
-    private var batchCourses = false
+    /** What is being sent, or waits for the connection. Only touched on the main thread. */
+    private var batch: SendBatch? = null
+    private var nextBatchId = 1L
+    private var dismissedAt = System.nanoTime() - DOUBLE_TAP_NS
     private var nextWaypointId = 1L
 
     init {
+        val units = unitsAtStart()
+        val kept = WaypointStore.decode(prefs.getString(KEY_WAYPOINTS, null))
+        nextWaypointId = (kept.maxOfOrNull { it.id } ?: 0L) + 1
         _state.update {
             it.copy(
                 profiles = loadProfiles(),
@@ -298,9 +316,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 turnInstructions = prefs.getBoolean(KEY_TURNS, true),
                 coordinateFormat = Coordinates.Format.values().firstOrNull { f -> f.name == prefs.getString(KEY_COORD_FORMAT, null) }
                     ?: Coordinates.Format.DECIMAL,
+                units = units,
+                waypoints = kept,
             )
         }
         refresh()
+        // Waypoints not from a file are kept until sent or removed, also if Android closes the app.
+        viewModelScope.launch {
+            _state.map { WaypointStore.encode(it.waypoints) }.distinctUntilChanged().collect {
+                prefs.edit().putString(KEY_WAYPOINTS, it).apply()
+            }
+        }
     }
 
     // ---- GPX ----
@@ -308,57 +334,37 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     /** Where a copy of the loaded file goes, for "Open in map app". */
     private var sharedCopy: File? = null
 
+    private var loadJob: Job? = null
+
     /**
      * Reads a GPX file picked by the user or shared from another app, off the main thread. The
-     * bytes are read at once, while the app still has permission to read a shared file.
+     * bytes are read at once, while the app still has permission to read a shared file. A send in
+     * progress carries on; a file still being read gives way to this one.
      */
     fun loadGpx(uri: Uri) {
-        val app = getApplication<Application>()
         val fileName = displayName(uri) ?: "route.gpx"
         val loadId = System.nanoTime()
-        sendQueue.clear()
+        loadJob?.cancel()
         _state.update {
-            it.copy(
+            it.edited().withoutFileAndSent().copy(
                 gpx = LoadedGpx(fileName, loadId),
                 previews = emptyList(),
-                upload = null,
+                upload = it.upload?.takeIf { u -> !u.finished },
                 locationProblem = false,
-                waypoints = it.waypoints.filter { w -> !w.fromFile },
             )
         }
         show(Screen.REVIEW)
-        viewModelScope.launch {
-            val loaded = withContext(Dispatchers.IO) {
-                try {
-                    // The type the other app gave the file, for the log: apps label route files in many ways.
-                    val type = try {
-                        app.contentResolver.getType(uri)
-                    } catch (e: Exception) {
-                        null
-                    }
-                    val bytes = app.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                    if (bytes == null) {
-                        LoadedGpx(fileName, loadId, problem = RouteFiles.Problem.NOT_READABLE)
-                    } else {
-                        val result = RouteFiles.read(bytes, fileName)
-                        val gpx = result.file
-                        sharedCopy = writeSharedCopy(fileName, bytes, result.format)
-                        TransferLog.i(TAG, "Read $fileName (${result.format}, type ${type ?: "none"}, ${bytes.size} bytes): " +
-                            "${gpx.items.size} tracks or routes, ${gpx.waypoints.size} waypoints")
-                        LoadedGpx(
-                            fileName, loadId, gpx,
-                            format = result.format,
-                            defaultNames = CourseBuilder.defaultNames(gpx.items, fileName),
-                            checked = gpx.items.indices.toSet(),
-                        )
-                    }
-                } catch (e: RouteFiles.ReadException) {
-                    TransferLog.w(TAG, "Could not read $fileName: ${e.problem}, ${e.message}")
-                    LoadedGpx(fileName, loadId, problem = e.problem)
-                } catch (e: Exception) {
-                    TransferLog.w(TAG, "Could not read $fileName: $e")
-                    LoadedGpx(fileName, loadId, problem = RouteFiles.Problem.NOT_READABLE)
-                }
+        loadJob = viewModelScope.launch {
+            var bytes: ByteArray? = null
+            val loaded = withContext(Dispatchers.IO) { readFile(uri, fileName, loadId) { bytes = it } }
+            // Another file was opened, or this one closed, meanwhile.
+            if (_state.value.gpx?.loadId != loadId) return@launch
+            val content = bytes
+            val format = loaded.format
+            sharedCopy = if (content != null && format != null) {
+                withContext(Dispatchers.IO) { writeSharedCopy(fileName, content, format) }
+            } else {
+                null
             }
             val fileWaypoints = loaded.gpx?.waypoints.orEmpty()
             // Many waypoints are usually points of interest, not all wanted on the watch.
@@ -366,6 +372,41 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val drafts = fileWaypoints.map { w -> draft(w.name, w.point.latitude, w.point.longitude, w.point.elevation, tick, true) }
             _state.update { it.copy(gpx = loaded, waypoints = drafts + it.waypoints.filter { w -> !w.fromFile }, selectedWaypointId = null) }
             updatePreviews()
+        }
+    }
+
+    /** Reads and parses a file; [onBytes] gets its content when it is a file the app knows. */
+    private fun readFile(uri: Uri, fileName: String, loadId: Long, onBytes: (ByteArray) -> Unit): LoadedGpx {
+        val resolver = getApplication<Application>().contentResolver
+        return try {
+            // The type the other app gave the file, for the log: apps label route files in many ways.
+            val type = try {
+                resolver.getType(uri)
+            } catch (e: Exception) {
+                null
+            }
+            val bytes = resolver.openInputStream(uri)?.use { RouteFiles.readAll(it) }
+                ?: return LoadedGpx(fileName, loadId, problem = RouteFiles.Problem.NOT_READABLE)
+            val result = RouteFiles.read(bytes, fileName)
+            val gpx = result.file
+            onBytes(bytes)
+            TransferLog.i(TAG, "Read $fileName (${result.format}, type ${type ?: "none"}, ${bytes.size} bytes): " +
+                "${gpx.items.size} tracks or routes, ${gpx.waypoints.size} waypoints")
+            LoadedGpx(
+                fileName, loadId, gpx,
+                format = result.format,
+                defaultNames = CourseBuilder.defaultNames(gpx.items, fileName),
+                checked = gpx.items.indices.toSet(),
+            )
+        } catch (e: RouteFiles.ReadException) {
+            TransferLog.w(TAG, "Could not read $fileName: ${e.problem}, ${e.message}")
+            LoadedGpx(fileName, loadId, problem = e.problem)
+        } catch (e: Exception) {
+            TransferLog.w(TAG, "Could not read $fileName: $e")
+            LoadedGpx(fileName, loadId, problem = RouteFiles.Problem.NOT_READABLE)
+        } catch (e: OutOfMemoryError) {
+            TransferLog.w(TAG, "Not enough memory for $fileName")
+            LoadedGpx(fileName, loadId, problem = RouteFiles.Problem.TOO_LARGE)
         }
     }
 
@@ -381,7 +422,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     /** A location opened with the app from a map app ("Open with"), as a geo: link. */
     fun addGeoLink(link: String?) {
         val w = GeoUri.parse(link)
-        TransferLog.i(TAG, "Location received: ${link ?: "none"}" + if (w == null) " (not readable)" else "")
+        TransferLog.i(TAG, "Location received" + if (w == null) " (not readable)" else "")
+        TransferLog.d(TAG, "Location link: ${link ?: "none"}")
         if (w == null) {
             _state.update { it.copy(locationProblem = true) }
         } else {
@@ -393,33 +435,23 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     /** Adds a waypoint typed in by hand or from a location; it stays until sent or removed. */
     fun addWaypoint(name: String?, lat: Double, lon: Double, elevation: Double) {
         val d = draft(name, lat, lon, elevation, true, false)
-        _state.update { it.copy(waypoints = it.waypoints + d, locationProblem = false, upload = null) }
+        _state.update { s -> s.editedWaypoint(d.id).let { it.copy(waypoints = it.waypoints + d, locationProblem = false, upload = it.upload?.takeIf { u -> !u.finished }) } }
         updatePreviews()
     }
 
     /** The name a new waypoint gets if none is typed. */
     fun nextWaypointName(): String = getApplication<Application>().getString(R.string.waypoint_default_name, nextWaypointId.toInt())
 
-    fun renameWaypoint(id: Long, name: String) {
-        val clean = CourseBuilder.shorten(name.trim(), CourseBuilder.MAX_WAYPOINT_NAME_BYTES)
-        if (clean.isEmpty()) return
-        _state.update { s -> s.copy(waypoints = s.waypoints.map { if (it.id == id) it.copy(name = clean) else it }) }
-    }
-
     /** Changes everything about a waypoint from the Edit waypoint dialog. */
     fun updateWaypoint(id: Long, name: String?, lat: Double, lon: Double, elevation: Double, alsoSaved: Boolean) {
+        val old = _state.value.waypoints.firstOrNull { it.id == id } ?: return
+        val clean = name?.trim()?.takeIf { it.isNotEmpty() }
+            ?.let { CourseBuilder.shorten(it, CourseBuilder.MAX_WAYPOINT_NAME_BYTES) } ?: old.name
+        val new = old.copy(name = clean, latitude = lat, longitude = lon, elevation = elevation, alsoSaved = alsoSaved)
+        if (new == old) return
+        // Changed after it was sent: the watch has the old version, so it counts as new.
         _state.update { s ->
-            s.copy(
-                waypoints = s.waypoints.map { w ->
-                    if (w.id != id) {
-                        w
-                    } else {
-                        val clean = name?.trim()?.takeIf { it.isNotEmpty() }
-                            ?.let { CourseBuilder.shorten(it, CourseBuilder.MAX_WAYPOINT_NAME_BYTES) } ?: w.name
-                        w.copy(name = clean, latitude = lat, longitude = lon, elevation = elevation, alsoSaved = alsoSaved)
-                    }
-                },
-            )
+            s.editedWaypoint(id).let { e -> e.copy(waypoints = e.waypoints.map { if (it.id == id) new.copy(checked = it.checked, sent = Sent.NO) else it }) }
         }
         updatePreviews()
     }
@@ -429,22 +461,22 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val drawn = _state.value.previews.firstOrNull { it.index == index }?.drawn ?: return
         if (drawn) {
             prefs.edit().putBoolean(KEY_TURNS, on).apply()
-            _state.update { it.copy(turnInstructions = on) }
+            _state.update { it.edited().copy(turnInstructions = on) }
         } else {
             _state.update { s ->
                 val g = s.gpx ?: return@update s
-                s.copy(gpx = g.copy(trackTurns = if (on) g.trackTurns + index else g.trackTurns - index))
+                s.edited().copy(gpx = g.copy(trackTurns = if (on) g.trackTurns + index else g.trackTurns - index))
             }
         }
     }
 
     fun toggleWaypoint(id: Long) {
-        _state.update { s -> s.copy(waypoints = s.waypoints.map { if (it.id == id) it.copy(checked = !it.checked) else it }) }
+        _state.update { s -> s.edited().copy(waypoints = s.waypoints.map { if (it.id == id) it.ticked(!it.checked) else it }) }
     }
 
     fun removeWaypoint(id: Long) {
         _state.update { s ->
-            s.copy(
+            s.edited().copy(
                 waypoints = s.waypoints.filter { it.id != id },
                 selectedWaypointId = s.selectedWaypointId.takeIf { it != id },
             )
@@ -453,7 +485,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun checkAllWaypoints(checked: Boolean) {
-        _state.update { s -> s.copy(waypoints = s.waypoints.map { it.copy(checked = checked) }) }
+        _state.update { s -> s.edited().copy(waypoints = s.waypoints.map { it.ticked(checked) }) }
     }
 
     /** Opens the full-screen editor for a new waypoint. */
@@ -464,21 +496,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     /**
      * From the home screen: a waypoint on its own, unrelated to any route. Closes the open file,
-     * with its tracks, routes and waypoints; waypoints typed or opened earlier and not yet sent stay.
+     * with its tracks, routes and waypoints; waypoints typed or opened earlier stay until they are sent.
      * A send in progress carries on.
      */
     fun startNewWaypoint() {
-        if (_state.value.gpx != null) {
-            _state.update {
-                it.copy(
-                    gpx = null,
-                    previews = emptyList(),
-                    locationProblem = false,
-                    waypoints = it.waypoints.filter { w -> !w.fromFile },
-                )
-            }
-            updatePreviews()
+        loadJob?.cancel()
+        _state.update {
+            val s = if (it.gpx != null) it.edited() else it
+            s.withoutFileAndSent().copy(gpx = null, previews = emptyList(), locationProblem = false)
         }
+        updatePreviews()
         openAddWaypoint()
     }
 
@@ -500,7 +527,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             // The last waypoint removed and no file open: nothing left to review.
             s.gpx == null && s.waypoints.isEmpty() -> {
                 backStack.clear()
-                _screen.value = Screen.HOME
+                goTo(Screen.HOME)
             }
             else -> back()
         }
@@ -512,6 +539,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setCoordinateFormat(format: Coordinates.Format) {
         prefs.edit().putString(KEY_COORD_FORMAT, format.name).apply()
         _state.update { it.copy(coordinateFormat = format) }
+    }
+
+    /** The saved units, or at the first start those of the phone's region. Called before anything else is saved. */
+    private fun unitsAtStart(): UnitChoice {
+        val usedBefore = listOf(KEY_PROFILES, KEY_PACE, KEY_WATCH_ADDRESS).any { prefs.contains(it) }
+        val choice = UnitChoice.atStart(prefs.getString(KEY_UNITS, null), usedBefore, systemLocale(getApplication()))
+        prefs.edit().putString(KEY_UNITS, choice.name).apply()
+        return choice
+    }
+
+    fun setUnits(choice: UnitChoice) {
+        prefs.edit().putString(KEY_UNITS, choice.name).apply()
+        _state.update { it.copy(units = choice) }
     }
 
     private fun displayName(uri: Uri): String? = try {
@@ -579,7 +619,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _state.update { s ->
             val g = s.gpx ?: return@update s
             val checked = if (index in g.checked) g.checked - index else g.checked + index
-            s.copy(gpx = g.copy(checked = checked))
+            s.edited().copy(gpx = g.copy(checked = checked))
         }
     }
 
@@ -588,14 +628,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val shortened = CourseBuilder.shorten(value, CourseBuilder.MAX_NAME_BYTES)
         _state.update { s ->
             val g = s.gpx ?: return@update s
-            s.copy(gpx = g.copy(names = g.names + (g.focused to shortened)))
+            val before = g.names[g.focused] ?: g.defaultNames.getOrNull(g.focused)
+            (if (shortened == before) s else s.edited()).copy(gpx = g.copy(names = g.names + (g.focused to shortened)))
         }
         updatePreviews()
     }
 
     fun setPace(id: String) {
         prefs.edit().putString(KEY_PACE, id).apply()
-        _state.update { it.copy(paceId = id) }
+        _state.update { (if (it.paceId == id) it else it.edited()).copy(paceId = id) }
         updatePreviews()
     }
 
@@ -645,7 +686,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _state.update { s ->
             // The chosen profile may be gone: then the first one.
             val paceId = if (list.any { it.id == s.paceId }) s.paceId else list.first().id
-            s.copy(profiles = list, paceId = paceId)
+            val new = s.copy(profiles = list, paceId = paceId)
+            // Only a change to the profile in use changes the open courses.
+            val same = PacingProfile.encode(listOf(new.profile)) == PacingProfile.encode(listOf(s.profile))
+            if (same || s.gpx == null) new else new.edited()
         }
         prefs.edit().putString(KEY_PACE, _state.value.paceId).apply()
         updatePreviews()
@@ -691,9 +735,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             ?: loaded.defaultNames.getOrNull(index)
             ?: CourseBuilder.courseName(item, loaded.fileName)
 
-    /** @param named waypoints offered as named points; the ones on the route go into the course */
-    private fun buildCourse(index: Int, startMillis: Long, named: List<WaypointDraft>): CourseBuilder.Course? {
-        val s = _state.value
+    /**
+     * @param s     the state to build from: the current one, or the one when Send was pressed
+     * @param named waypoints offered as named points; the ones on the route go into the course
+     */
+    private fun buildCourse(s: UiState, index: Int, startMillis: Long, named: List<WaypointDraft>): CourseBuilder.Course? {
         val loaded = s.gpx ?: return null
         val item = loaded.gpx?.items?.getOrNull(index) ?: return null
         return try {
@@ -715,8 +761,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         previewJob?.cancel()
         previewJob = viewModelScope.launch {
             delay(120)
-            val items = _state.value.gpx?.gpx?.items.orEmpty()
-            val waypoints = _state.value.waypoints
+            val s = _state.value
+            val items = s.gpx?.gpx?.items.orEmpty()
+            val waypoints = s.waypoints
             val count = items.size
             // One projection for everything, so all tracks, routes and waypoints can be drawn together.
             val centre = withContext(Dispatchers.Default) {
@@ -727,18 +774,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val previews = withContext(Dispatchers.Default) {
                 (0 until count).mapNotNull { i ->
                     // All waypoints, ticked or not, to show which lie on the route.
-                    buildCourse(i, System.currentTimeMillis(), waypoints)?.let { c ->
-                        val item = _state.value.gpx?.gpx?.items?.getOrNull(i) ?: return@mapNotNull null
-                        val shape = RouteShape.of(item.points, MAX_LINE_POINTS, MAX_PROFILE_POINTS, centre[0], centre[1])
+                    buildCourse(s, i, System.currentTimeMillis(), waypoints)?.let { c ->
+                        val shape = RouteShape.of(items[i].points, MAX_LINE_POINTS, MAX_PROFILE_POINTS, centre[0], centre[1])
                         CoursePreview(
-                            i, c.name, c.distanceM, c.ascentM, c.descentM, c.hasElevation, c.seconds, c.points.size, shape,
+                            i, c.name, c.distanceM, c.ascentM, c.descentM, c.hasElevation, c.heightsIncomplete, c.seconds, c.points.size, shape,
                             drawn = c.drawn, turnsFound = c.turnsFound, onRouteIds = c.onRoute.map { k -> waypoints[k].id },
                             onRouteAlongM = c.onRoute.indices.associate { j -> waypoints[c.onRoute[j]].id to c.onRouteAlongM[j] },
                         )
                     }
                 }
             }
-            _state.update { it.copy(previews = previews, projection = projection) }
+            // Not for a file that was opened or closed meanwhile.
+            _state.update { if (it.gpx?.loadId == s.gpx?.loadId) it.copy(previews = previews, projection = projection) else it }
         }
     }
 
@@ -748,23 +795,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
      */
     fun sendChecked() {
         val s = _state.value
-        if (s.upload?.finished == false) return
-        val courses = s.gpx?.checked.orEmpty().sorted().filter { i -> s.previews.any { it.index == i } }
-        val waypoints = s.waypointsToSend
-        if (courses.isEmpty() && waypoints.isEmpty()) return
-        sendQueue.clear()
-        courses.forEach { sendQueue.addLast(SendJob.Course(it)) }
-        if (waypoints.isNotEmpty()) sendQueue.addLast(SendJob.Waypoints(waypoints.map { it.id }))
-        batchSize = sendQueue.size
+        if (s.sending) return
+        // The second tap of a double tap on Done, whose place Send takes.
+        if (System.nanoTime() - dismissedAt < DOUBLE_TAP_NS) return
         // Counted like the Send button: every ticked waypoint, also those that go inside a route.
-        batchSummary = summary(courses.size, s.checkedWaypoints.size)
-        batchCourses = courses.isNotEmpty()
-        batchWaypoints = waypoints.isNotEmpty()
+        val b = SendBatch(s, summary(s.checkedCourses, s.checkedWaypoints.size), nextBatchId++)
+        if (!b.hasMore) return
+        batch = b
         if (s.phase != Phase.READY || connection == null) {
-            _state.update { it.copy(sendWhenReady = true, upload = null) }
-            connect()
+            _state.update { it.copy(sendWhenReady = true, upload = null, changedWhileSending = false) }
+            if (!connect()) dropBatch(null)
             return
         }
+        _state.update { it.copy(changedWhileSending = false) }
         sendNext()
     }
 
@@ -777,45 +820,83 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         return parts.joinToString(" · ")
     }
 
+    /** Done was tapped: the message goes and Send comes back, with everything as it was. */
+    fun dismissSent() {
+        if (!_state.value.allSent) return
+        dismissedAt = System.nanoTime()
+        _state.update { it.copy(upload = null) }
+    }
+
     private fun sendNext() {
-        val job = sendQueue.removeFirstOrNull() ?: return
-        currentJob = job
-        val position = batchSize - sendQueue.size
+        val b = batch ?: return
+        val job = b.next() ?: return
         viewModelScope.launch {
-            val prepared = withContext(Dispatchers.Default) { prepare(job) } ?: run {
-                // Could not be converted any more (the file changed): stop the batch.
-                sendQueue.clear()
-                _state.update { it.copy(upload = it.upload?.copy(finished = true, success = false), sendWhenReady = false) }
+            val prepared = withContext(Dispatchers.Default) { prepare(job, b.snapshot) }
+            if (batch !== b) return@launch // stopped meanwhile
+            if (prepared == null) {
+                endBatch(b, false, WatchConnection.FAIL_CONVERT)
                 return@launch
             }
             val (name, file, subType) = prepared
-            val c = connection ?: return@launch
-            _state.update {
-                it.copy(
-                    upload = UploadState(
-                        name, 0, file.size, position = position, count = batchSize,
-                        summary = batchSummary, withWaypoints = batchWaypoints, withCourses = batchCourses,
-                    ),
-                    sendWhenReady = false,
-                )
-            }
-            c.sendFile(file, subType)
+            _state.update { it.copy(upload = uploadState(b, name, file.size), sendWhenReady = false) }
+            val c = connection
+            if (c == null) endBatch(b, false, WatchConnection.FAIL_LOST) else c.sendFile(file, subType)
         }
     }
 
+    private fun uploadState(b: SendBatch, name: String, bytes: Int) = UploadState(
+        name, 0, bytes, position = b.position, count = b.size, summary = b.summary,
+        withWaypoints = b.withWaypoints, withCourses = b.withCourses, batchId = b.id,
+    )
+
+    /** Ends a batch and says how it went; after a stop halfway, what did arrive is unticked. */
+    private fun endBatch(b: SendBatch, success: Boolean, error: String?) {
+        if (batch !== b) return
+        batch = null
+        _state.update { s ->
+            val upload = s.upload?.takeIf { it.batchId == b.id } ?: uploadState(b, b.summary, 0)
+            val ended = s.copy(upload = upload.copy(finished = true, success = success, error = error), sendWhenReady = false)
+            if (success) ended else ended.withSentUnticked(b.done, b.snapshot)
+        }
+    }
+
+    /** Gives up the batch, if any. One still waiting for the connection leaves no message of its own. */
+    private fun dropBatch(error: String?) {
+        val b = batch ?: return
+        if (b.started) {
+            endBatch(b, false, error)
+        } else {
+            batch = null
+            _state.update { it.copy(sendWhenReady = false) }
+        }
+    }
+
+    /** The watch confirmed or refused a file: on to the next, or done. */
+    private fun onFileFinished(success: Boolean, error: String?) {
+        val b = batch ?: return
+        if (!success) {
+            endBatch(b, false, error)
+            return
+        }
+        val job = b.currentDone() ?: return
+        _state.update { it.withSent(job, b.snapshot) }
+        if (b.hasMore) sendNext() else endBatch(b, true, null)
+    }
+
     /** The name shown while sending, the file and its FIT subtype; null if it cannot be built. */
-    private fun prepare(job: SendJob): Triple<String, ByteArray, Int>? = when (job) {
-        is SendJob.Course -> buildCourse(job.index, System.currentTimeMillis(), _state.value.checkedWaypoints)?.let { course ->
+    private fun prepare(job: SendJob, s: UiState): Triple<String, ByteArray, Int>? = when (job) {
+        is SendJob.Course -> buildCourse(s, job.index, System.currentTimeMillis(), s.checkedWaypoints)?.let { course ->
             val file = course.toFit()
             val named = course.coursePoints.count { it.name != null }
-            TransferLog.i(TAG, "Sending \"${course.name}\": ${course.points.size} points, " +
-                "${"%.2f".format(Locale.ROOT, course.distanceM / 1000)} km, pace ${_state.value.profile.id}, " +
-                "breaks ${_state.value.profile.breakMinutes} min/h, ${course.seconds} s, " +
+            TransferLog.i(TAG, "Sending a course: ${course.points.size} points, " +
+                "${"%.2f".format(Locale.ROOT, course.distanceM / 1000)} km, pace ${s.profile.id}, " +
+                "breaks ${s.profile.breakMinutes} min/h, ${course.seconds} s, " +
                 "${if (course.drawn) "drawn" else "track"}, ${course.coursePoints.size - named} turns, $named named points, ${file.size} bytes")
+            TransferLog.d(TAG, "Course name: \"${course.name}\"")
             Triple(course.name, file, WatchConnection.FIT_SUBTYPE_COURSE)
         }
         is SendJob.Waypoints -> {
-            val list = _state.value.waypoints.filter { it.id in job.ids }
+            val list = s.waypoints.filter { it.id in job.ids }
             if (list.isEmpty()) {
                 null
             } else {
@@ -823,18 +904,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     list.map { LocationFile.Waypoint(it.name, it.latitude, it.longitude, it.elevation) },
                     CourseBuilder.PRODUCT_NAME, System.currentTimeMillis(), 1,
                 )
-                TransferLog.i(TAG, "Sending ${list.size} waypoints (${list.joinToString { it.name }}), ${file.size} bytes")
+                TransferLog.i(TAG, "Sending ${list.size} waypoints, ${file.size} bytes")
+                TransferLog.d(TAG, "Waypoint names: ${list.joinToString { it.name }}")
                 val name = if (list.size == 1) list[0].name else summary(0, list.size)
                 Triple(name, file, WatchConnection.FIT_SUBTYPE_LOCATION)
             }
-        }
-    }
-
-    /** After a successful upload: waypoints collected by hand or from other apps are done. */
-    private fun finished(job: SendJob?) {
-        if (job is SendJob.Waypoints) {
-            _state.update { s -> s.copy(waypoints = s.waypoints.filter { it.fromFile || it.id !in job.ids }) }
-            updatePreviews()
         }
     }
 
@@ -878,17 +952,26 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun selectWatch(watch: BondedWatch) {
         disconnect()
         prefs.edit().putString(KEY_WATCH_ADDRESS, watch.address).putString(KEY_WATCH_NAME, watch.name).apply()
-        TransferLog.i(TAG, "Watch chosen: ${watch.name} (${watch.address})")
-        _state.update { it.copy(watch = watch, phase = Phase.IDLE, phaseDetail = null, report = null) }
+        TransferLog.i(TAG, "Watch chosen")
+        TransferLog.d(TAG, "Watch: ${watch.name} (${watch.address})")
+        // Another watch does not have it yet: Send comes back.
+        _state.update { (if (it.watch?.address == watch.address) it else it.edited()).copy(watch = watch, phase = Phase.IDLE, phaseDetail = null, report = null) }
     }
 
-    fun connect() {
-        val watch = _state.value.watch ?: return
-        if (!hasPermission()) return
-        val adapter = bluetoothManager?.adapter ?: return
+    /** Bluetooth was turned on or off, for example from the notification shade. */
+    fun onBluetoothChanged(on: Boolean) {
+        if (!on) disconnect()
+        onForeground()
+    }
+
+    /** Starts a new connection; false when that is not possible now. */
+    fun connect(): Boolean {
+        val watch = _state.value.watch ?: return false
+        if (!hasPermission()) return false
+        val adapter = bluetoothManager?.adapter ?: return false
         if (!adapter.isEnabled) {
             refresh()
-            return
+            return false
         }
         closeConnection()
         val device = adapter.getRemoteDevice(watch.address)
@@ -916,11 +999,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         sendWhenReady = it.sendWhenReady && mapped != Phase.FAILED && mapped != Phase.DISCONNECTED,
                     )
                 }
-                if (mapped == Phase.READY && _state.value.sendWhenReady) {
-                    viewModelScope.launch { sendNext() }
-                }
-                if (mapped == Phase.FAILED || mapped == Phase.DISCONNECTED) {
-                    viewModelScope.launch { sendQueue.clear() }
+                // The batch is only touched on the main thread.
+                viewModelScope.launch {
+                    if (connectionToken !== token) return@launch
+                    if (mapped == Phase.READY && batch?.started == false) sendNext()
+                    if (mapped == Phase.FAILED || mapped == Phase.DISCONNECTED) dropBatch(WatchConnection.FAIL_LOST)
                 }
             }
 
@@ -941,6 +1024,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
             override fun onFileTypes(types: List<WatchSession.FileTypeEntry>) {
                 if (connectionToken !== token) return
+                // Only noted: a refusal is reported when it comes, as the list may not be complete.
+                if (types.none { it.isCourse }) TransferLog.w(TAG, "The watch does not list courses among its file types")
                 _state.update { it.copy(report = (it.report ?: WatchReport()).copy(fileTypes = types)) }
             }
 
@@ -952,25 +1037,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             override fun onUploadFinished(success: Boolean, error: String?) {
                 if (connectionToken !== token) return
                 TransferLog.i(TAG, if (success) "Upload complete" else "Upload failed: $error")
-                // The send queue is only touched on the main thread.
                 viewModelScope.launch {
-                    if (success) finished(currentJob)
-                    currentJob = null
-                    if (success && sendQueue.isNotEmpty()) {
-                        sendNext()
-                    } else {
-                        sendQueue.clear()
-                        _state.update { s -> s.copy(upload = s.upload?.copy(finished = true, success = success, error = error)) }
-                    }
+                    if (connectionToken === token) onFileFinished(success, error)
                 }
             }
         }).also { it.connect() }
+        return true
     }
 
-    /** Ends the connection on request; also cancels a send that was waiting for it. */
+    /** Ends the connection on request; also stops a send, under way or waiting for it. */
     fun disconnect() {
-        sendQueue.clear()
-        _state.update { it.copy(sendWhenReady = false) }
+        dropBatch(WatchConnection.FAIL_STOPPED)
         closeConnection()
     }
 
@@ -1000,6 +1077,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         private const val KEY_PROFILES = "pacing_profiles"
         private const val KEY_COORD_FORMAT = "coordinate_format"
         private const val KEY_TURNS = "turn_instructions"
+        private const val DOUBLE_TAP_NS = 500_000_000L
+        private const val KEY_UNITS = "units"
+        private const val KEY_WAYPOINTS = "waypoints"
+
         /** A file with more waypoints than this opens with none ticked. */
         const val MAX_TICKED_WAYPOINTS = 25
         private const val MAX_LINE_POINTS = 600

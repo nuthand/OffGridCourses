@@ -51,6 +51,26 @@ public class ReviewLogicTest {
     }
 
     @Test
+    public void profileShowsTheRealHighestAndLowestPoint() throws Exception {
+        final GpxFile.Item track = CourseBuilderTest.load("laliderertal.gpx").items.get(0);
+        float top = -Float.MAX_VALUE;
+        float low = Float.MAX_VALUE;
+        for (final GpxFile.Point p : track.points) {
+            top = Math.max(top, (float) p.elevation);
+            low = Math.min(low, (float) p.elevation);
+        }
+        for (final int max : new int[]{4, 5, 20, 50, 300}) {
+            final RouteShape shape = RouteShape.of(track.points, 600, max);
+            assertEquals(max, shape.profileDistM.length);
+            assertEquals(top, shape.maxElevM, 0f);
+            assertEquals(low, shape.minElevM, 0f);
+            for (int i = 1; i < shape.profileDistM.length; i++) {
+                assertTrue(shape.profileDistM[i] >= shape.profileDistM[i - 1]);
+            }
+        }
+    }
+
+    @Test
     public void shapeWithoutElevationHasNoProfile() throws Exception {
         final GpxFile.Item route = CourseBuilderTest.load("lakeside-route.gpx").items.get(0);
         final RouteShape shape = RouteShape.of(route.points, 600, 300);

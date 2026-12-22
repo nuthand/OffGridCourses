@@ -140,7 +140,6 @@ public final class AqReader {
         }
         final List<GpxFile.Point> points = new ArrayList<>(n);
         final List<GpxFile.Waypoint> waypoints = new ArrayList<>();
-        boolean allElevation = n > 0;
         for (int i = 0; i < n; i++) {
             final Entries own = entries(b);
             final GpxFile.Point p = position(b);
@@ -148,7 +147,6 @@ public final class AqReader {
                     && (Math.round(p.latitude * 1e7) != firstLat || Math.round(p.longitude * 1e7) != firstLon)) {
                 throw new UnknownLayoutException("First position differs from the header");
             }
-            allElevation &= p.hasElevation();
             points.add(p);
             waypoints.add(new GpxFile.Waypoint(clean(own.text("name")), p));
         }
@@ -161,18 +159,8 @@ public final class AqReader {
         if (n == 0) {
             throw new UnknownLayoutException("Route without points");
         }
-        final List<GpxFile.Point> routePoints = allElevation ? points : withoutElevation(points);
-        final GpxFile.Item route = new GpxFile.Item(GpxFile.Kind.ROUTE, clean(file.text("name")), routePoints, 1);
+        final GpxFile.Item route = new GpxFile.Item(GpxFile.Kind.ROUTE, clean(file.text("name")), points, 1);
         return new GpxFile(null, Collections.singletonList(route), Collections.<GpxFile.Waypoint>emptyList());
-    }
-
-    /** A course needs elevation at every point or none: partial heights are dropped. */
-    private static List<GpxFile.Point> withoutElevation(final List<GpxFile.Point> points) {
-        final List<GpxFile.Point> out = new ArrayList<>(points.size());
-        for (final GpxFile.Point p : points) {
-            out.add(new GpxFile.Point(p.latitude, p.longitude, Double.NaN));
-        }
-        return out;
     }
 
     private static Entries entries(final ByteBuffer b) throws UnknownLayoutException {

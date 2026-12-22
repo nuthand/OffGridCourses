@@ -33,6 +33,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -51,6 +53,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
@@ -73,6 +76,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import io.github.nuthand.offgridcourses.Phase
 import io.github.nuthand.offgridcourses.R
@@ -89,6 +93,7 @@ class SettingsActions(
     val onDisconnect: () -> Unit,
     val onOpenProfiles: () -> Unit,
     val onSetDebugLog: (Boolean) -> Unit,
+    val onSetUnits: (UnitChoice) -> Unit,
     val onShareLog: () -> Unit,
 )
 
@@ -172,6 +177,14 @@ fun SettingsScreen(state: UiState, actions: SettingsActions) {
                     chevron = true,
                     onClick = actions.onOpenProfiles,
                 )
+                RowDivider()
+                SettingRow(
+                    icon = AppIcons.Ruler,
+                    title = stringResource(R.string.settings_units),
+                    subtitle = unitChoiceLabel(state.units) + " · " + unitExample(state.units),
+                    chevron = true,
+                    onClick = { sheet = Sheet.UNITS },
+                )
             }
 
             Heading(stringResource(R.string.settings_help))
@@ -219,13 +232,51 @@ fun SettingsScreen(state: UiState, actions: SettingsActions) {
                 when (which) {
                     Sheet.WATCH -> state.report?.let { WatchDetails(it) }
                     Sheet.ABOUT -> About()
+                    Sheet.UNITS -> UnitsChoice(state.units) {
+                        actions.onSetUnits(it)
+                        sheet = null
+                    }
                 }
             }
         }
     }
 }
 
-private enum class Sheet { WATCH, ABOUT }
+private enum class Sheet { WATCH, ABOUT, UNITS }
+
+@Composable
+private fun unitChoiceLabel(choice: UnitChoice): String =
+    stringResource(if (choice == UnitChoice.IMPERIAL) R.string.units_imperial else R.string.units_metric)
+
+/** "km, m" or "mi, ft". */
+private fun unitExample(choice: UnitChoice): String = if (choice == UnitChoice.IMPERIAL) "mi, ft" else "km, m"
+
+/** Metric or Imperial, each with the units it shows. */
+@Composable
+private fun UnitsChoice(current: UnitChoice, onPick: (UnitChoice) -> Unit) {
+    Text(stringResource(R.string.settings_units), style = MaterialTheme.typography.titleLarge)
+    Column(Modifier.selectableGroup()) {
+        UnitChoice.values().forEach { choice ->
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 56.dp)
+                    .selectable(selected = choice == current, role = Role.RadioButton, onClick = { onPick(choice) }),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                RadioButton(selected = choice == current, onClick = null)
+                Column(Modifier.padding(start = 16.dp)) {
+                    Text(unitChoiceLabel(choice), style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        unitExample(choice),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
+}
 
 @Composable
 private fun appVersion(): String {

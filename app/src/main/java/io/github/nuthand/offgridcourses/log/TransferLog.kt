@@ -112,8 +112,8 @@ object TransferLog {
         val stamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd_HHmm", Locale.ROOT))
         val shared = writer.submit<File> {
             val dir = File(context.cacheDir, "shared").apply { mkdirs() }
-            // Earlier copies are no longer needed once shared.
-            dir.listFiles()?.forEach { it.delete() }
+            // Earlier copies are no longer needed once shared; the open route file, for map apps, stays.
+            dir.listFiles()?.filter { it.name.endsWith(".txt") }?.forEach { it.delete() }
             val out = File(dir, "offgridcourses-log-$stamp.txt")
             out.writeText(
                 "OffGrid Courses ${versionName()}\n" +

@@ -154,7 +154,7 @@ public class WaypointSourcesTest {
         assertAt(Coordinates.parseDegrees("47°43'04.00\" N 12°02'08.00\" E"), 47.717778, 12.035556, 1e-6);
         assertAt(Coordinates.parseDegrees("47°43′04″N, 12°02′08″E"), 47.717778, 12.035556, 1e-6);
         assertAt(Coordinates.parseDegrees("N 47° 43.067' E 12° 2.133'"), 47.717783, 12.03555, 1e-6);
-        assertAt(Coordinates.parseDegrees("47°43'04,5\" N 12°02'08\" O"), 47.717917, 12.035556, 1e-6);
+        assertAt(Coordinates.parseDegrees("47°43'04,5\" N 12°02'08\" O", Coordinates.LetterO.EAST), 47.717917, 12.035556, 1e-6);
 
         assertEquals(null, Coordinates.parseDegrees(""));
         assertEquals(null, Coordinates.parseDegrees("47.7"));
@@ -163,6 +163,29 @@ public class WaypointSourcesTest {
         assertEquals(null, Coordinates.parseDegrees("95.0 12.0"));
         assertEquals(null, Coordinates.parseDegrees("N 47.7 N 12.0"));
         assertEquals(null, Coordinates.parseDegrees("47°75' N 12° E"));
+    }
+
+    @Test
+    public void letterOFollowsTheLanguage() {
+        // Bilbao: O is Oeste, west.
+        assertAt(Coordinates.parseDegrees("43.26 N 2.93 O", Coordinates.letterO(java.util.Locale.forLanguageTag("es-ES"))), 43.26, -2.93, 1e-9);
+        assertAt(Coordinates.parseDegrees("48°23'24\" N 4°29'24\" O", Coordinates.letterO(java.util.Locale.FRANCE)), 48.39, -4.49, 1e-6);
+        assertAt(Coordinates.parseDegrees("N 47.7 O 12.0", Coordinates.letterO(java.util.Locale.GERMANY)), 47.7, 12.0, 1e-9);
+        assertAt(Coordinates.parseDegrees("N 52.1 O 5.2", Coordinates.letterO(java.util.Locale.forLanguageTag("nl"))), 52.1, 5.2, 1e-9);
+        // English does not say: no position rather than a wrong one. E and W work in every language.
+        assertEquals(null, Coordinates.parseDegrees("43.26 N 2.93 O", Coordinates.letterO(java.util.Locale.ENGLISH)));
+        assertAt(Coordinates.parseDegrees("43.26 N 2.93 W", Coordinates.LetterO.UNKNOWN), 43.26, -2.93, 1e-9);
+        assertAt(Coordinates.parseDegrees("43.26 N 2.93 E", Coordinates.LetterO.WEST), 43.26, 2.93, 1e-9);
+    }
+
+    @Test
+    public void minusSignsWithMinutesAndSeconds() {
+        assertAt(Coordinates.parseDegrees("-33°51'25\", 151°12'0\""), -33.856944, 151.2, 1e-6);
+        assertAt(Coordinates.parseDegrees("-0°30' -70°15'"), -0.5, -70.25, 1e-9);
+        assertAt(Coordinates.parseDegrees("\u221233.9, 18.4"), -33.9, 18.4, 1e-9);
+        // A dash between the two is not a minus sign.
+        assertEquals(null, Coordinates.parseDegrees("47°43'-12°02'"));
+        assertEquals(null, Coordinates.parseDegrees("47°43' - 12°02'"));
     }
 
     @Test

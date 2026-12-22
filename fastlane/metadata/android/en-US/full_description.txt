@@ -10,12 +10,13 @@
 <li><b>Preview before sending:</b> each course on a small map with its elevation profile; select a waypoint to see where it lies.</li>
 <li><b>Add a waypoint by hand:</b> type or paste coordinates in WGS 84 (lat/lon) or the Swiss grid (LV95 and LV03).</li>
 <li><b>Pacing profiles</b> for the expected time: flat, DAV (DIN 33466), SAC and ski touring, all adjustable.</li>
+<li><b>Metric or imperial:</b> km and m, or miles and feet, following the phone's region or your choice in Settings.</li>
 <li><b>Works fully offline, with minimal permissions:</b> no internet permission, no location permission, no account.</li>
 </ul>
 
 <p><b>Supported files:</b> GPX, KML and KMZ (for example from Swiss Maps or Google Earth), AlpineQuest routes and waypoint sets, and geo: links from map apps such as OsmAnd and AlpineQuest.</p>
 
-<p><b>Watches:</b> tested on the Forerunner 945. Expected to work on Garmin watches with Navigation › Courses that use the same Bluetooth protocol, including many Forerunner, fēnix, epix, Enduro and Instinct models and Edge bike computers. Please report how it works with yours.</p>
+<p><b>Watches:</b> tested on the Forerunner 945 and fēnix 7. Expected to work on Garmin watches with Navigation › Courses that use the same Bluetooth protocol, including many Forerunner, fēnix, epix, Enduro and Instinct models and Edge bike computers. Please report how it works with yours.</p>
 
 <p><b>Requirements:</b> a Garmin watch already paired with the phone through Garmin Connect. Gadgetbridge cannot be connected at the same time.</p>
 

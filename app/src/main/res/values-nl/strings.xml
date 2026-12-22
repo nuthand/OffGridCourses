@@ -97,8 +97,8 @@
     <string name="more_options">Meer opties</string>
     <string name="review_open_other_file">Ander bestand openen</string>
     <string name="sent_message">%1$s verstuurd</string>
-    <string name="sent_where_courses">Horloge: Navigatie › Koersen</string>
-    <string name="sent_where_waypoints">Horloge: Navigatie › Opgeslagen locaties</string>
+    <string name="sent_where_courses">Navigatie › Koersen</string>
+    <string name="sent_where_waypoints">Navigatie › Opgeslagen locaties</string>
     <string name="on_this_route">Op deze koers</string>
     <string name="done">Klaar</string>
     <string name="stop">Stoppen</string>
@@ -121,10 +121,10 @@
     <string name="pacing_down">Omlaag</string>
     <string name="pacing_breaks">Pauzes</string>
     <string name="pacing_remove">Profiel verwijderen</string>
-    <string name="pacing_summary_climb">%1$s km/u · ↑ %2$s · ↓ %3$s m/u</string>
-    <string name="pacing_summary_flat">%1$s km/u · hoogte genegeerd</string>
+    <string name="pacing_summary_climb">%1$s · ↑ %2$s · ↓ %3$s</string>
+    <string name="pacing_summary_flat">%1$s · hoogte genegeerd</string>
     <string name="pacing_summary_breaks">%1$s · %2$d min/u pauze</string>
-    <string name="pacing_example_climb">10 km, %1$s m omhoog</string>
+    <string name="pacing_example_climb">%1$s, %2$s omhoog</string>
     <plurals name="n_profiles">
         <item quantity="one">%1$d\u00A0profiel</item>
         <item quantity="other">%1$d\u00A0profielen</item>
@@ -141,4 +141,19 @@
         <item quantity="one">%1$d\u00A0waypoint</item>
         <item quantity="other">%1$d\u00A0waypoints</item>
     </plurals>
+    <string name="settings_units">Eenheden</string>
+    <string name="units_metric">Metrisch</string>
+    <string name="units_imperial">Imperiaal</string>
+    <string name="unit_kmh">km/u</string>
+    <string name="unit_m_per_h">m/u</string>
+    <string name="unit_ft_per_h">ft/u</string>
+    <string name="gpx_error_too_large">Dit bestand is te groot voor een routebestand.</string>
+    <string name="heights_incomplete">Op een deel van deze koers ontbreken hoogtes, daarom telt klimmen niet mee.</string>
+    <string name="map_description">Kaartvoorbeeld, %1$s geselecteerd</string>
+    <string name="profile_description">Hoogteprofiel</string>
+    <string name="fail_stopped">Gestopt voordat het klaar was.</string>
+    <string name="fail_convert">Hiervan kon geen bestand voor het horloge worden gemaakt.</string>
+    <string name="fail_unsupported">dit horloge accepteert dit soort bestand niet</string>
+    <string name="unit_min_per_h">min/u</string>
+    <string name="sent_done">Klaar</string>
 </resources>

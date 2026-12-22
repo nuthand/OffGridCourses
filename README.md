@@ -19,7 +19,7 @@ No need for Garmin Explore, and nothing to install on the watch: no Connect IQ a
   <tr>
     <td><img src="docs/screenshots/4-waypoints.jpg" width="240" alt="A course with a selected waypoint shown on the map and the elevation profile"></td>
     <td><img src="docs/screenshots/5-edit-waypoint.jpg" width="240" alt="Waypoint editor with Swiss coordinates"></td>
-    <td><img src="docs/screenshots/6-settings.jpg" width="240" alt="Settings: watch, pacing profiles and log"></td>
+    <td><img src="docs/screenshots/6-settings.jpg" width="240" alt="Settings: watch, pacing profiles, units and log"></td>
   </tr>
   <tr>
     <td align="center"><sub>Preview and include waypoints in your course</sub></td>
@@ -39,6 +39,8 @@ No need for Garmin Explore, and nothing to install on the watch: no Connect IQ a
   can be reviewed by selecting them.
 - **Add a waypoint by hand:** type or (smart) paste coordinates in WGS 84 (lat/lon) or the Swiss grid
   (LV95 and LV03).
+- **Metric or imperial:** km and m, or miles and feet. The app starts with what the phone's region uses;
+  change it under Settings › Units. Updating from a version before 1.1 keeps metric.
 - **Works fully offline, with minimal permissions:** no internet permission, no location permission, no account.
 
 ## Requirements
@@ -46,16 +48,16 @@ No need for Garmin Explore, and nothing to install on the watch: no Connect IQ a
 - An Android phone with Android 8.0 or newer.
 - A Garmin watch that is already paired with the phone through Garmin Connect.
 
-**Tested:** Forerunner 945 (software 13.70).
+**Tested:** Forerunner 945 and fēnix 7.
 
 **Expected to work, not tested yet.** These watches have course navigation and use the same
-Bluetooth protocol as the Forerunner 945, as far as the
+Bluetooth protocol as the tested ones, as far as the
 [Gadgetbridge project](https://gadgetbridge.org/basics/topics/garmin/) knows:
 
 | Family | Models |
 |---|---|
 | Forerunner | 245, 245 Music, 255, 255 Music, 255S, 255S Music, 265, 265S, 645 Music, 735XT, 745, 935, 955, 965 |
-| fēnix (Fenix) | fēnix 5, 5 Plus, 5X Plus, fēnix 6, 6 Pro, 6S Pro, 6X Pro (also Solar and Sapphire), fēnix 7, 7S, 7X, 7 Pro, 7S Pro, 7X Pro, fēnix 8 |
+| fēnix (Fenix) | fēnix 5, 5 Plus, 5X Plus, fēnix 6, 6 Pro, 6S Pro, 6X Pro (also Solar and Sapphire), fēnix 7S, 7X, 7 Pro, 7S Pro, 7X Pro, fēnix 8 |
 | epix and Enduro | epix (Gen 2), epix Pro, Enduro, Enduro 3 |
 | Instinct | Instinct, Instinct Solar, Instinct Tactical, Instinct Solar Tactical, Instinct 2, 2 Solar, 2 Soltac, 2S, 2S Solar, 2S Surf, 2X Solar, 2X Tactical, Instinct 3, Instinct 3 Tactical, Instinct Crossover |
 | Other outdoor watches | tactix 7, tactix 8, quatix 8, Descent Mk3 |
@@ -81,6 +83,8 @@ can say "tested".
    Or tap *Add waypoint* to type or paste a position.
 4. **Check and send:** tick what you want on the watch. Tap a name to see it on the map and
    elevation profile; tap › to change a course's name, pacing or turn instructions. Then tap *Send*.
+   The bar turns green when everything has arrived, and stays until you tap *Done* or change
+   something.
 5. **Find it on the watch:** courses under Navigation › Courses, waypoints under Navigation ›
    Saved Locations.
 
@@ -113,6 +117,7 @@ Files are recognised by their contents, not their names.
 - Opens its own channel on the watch, next to Garmin Connect's, and only uses that.
 - Never downloads, deletes or archives anything on the watch, so Garmin Connect's data is untouched.
 - No internet permission, no analytics, no background services.
+- Waypoints you add yourself are kept on the phone until you send or remove them.
 - A small log on the phone keeps what happened in this session and the one before. Nothing leaves
   the phone unless you share it.
 
@@ -133,7 +138,9 @@ breaks.
 
 When climbing counts, the DIN 33466 method is used: horizontal and vertical times are worked out
 separately, and half the smaller is added to the larger. Climb and descent count only changes of
-at least 5 m, and the time is spread over the course by effort, so steep parts get more of it.
+at least 5 m. Short gaps in a track's heights are filled from the points around them; when longer
+parts have no heights, the app says so and leaves climbing out. The time is spread over the course
+by effort, so steep parts get more of it.
 
 ## Languages
 

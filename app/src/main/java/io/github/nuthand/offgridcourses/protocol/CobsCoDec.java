@@ -21,7 +21,6 @@ package io.github.nuthand.offgridcourses.protocol;
 
 
 import java.nio.BufferOverflowException;
-import java.nio.BufferUnderflowException;
 import java.nio.ByteBuffer;
 
 public class CobsCoDec {
@@ -41,10 +40,9 @@ public class CobsCoDec {
     /**
      * Accumulates received bytes in a local buffer and attempts to parse it.
      * A malformed or truncated frame (e.g. a lost BLE notification) must never
-     * leave the decoder in a broken state: on any error the accumulated bytes
-     * are discarded and decoding resumes with the next complete frame (frames
-     * are self-delimiting via a leading and a trailing 0x00 byte). Note that a
-     * decoded message that has not yet been retrieved is discarded as well.
+     * leave the decoder in a broken state: a damaged frame is discarded and
+     * decoding resumes with the next complete frame (frames are
+     * self-delimiting via a leading and a trailing 0x00 byte).
      */
     public void receivedBytes(byte[] bytes) {
         if (bytes == null) {
@@ -68,60 +66,72 @@ public class CobsCoDec {
     /**
      * COBS decoding algorithm variant, which relies on a leading and a trailing 0 byte (the former
      * is not part of default implementations).
-     * This function removes the complete message from the internal buffer, if it could be decoded.
+     * Takes the first complete frame from the internal buffer, wherever the notifications were
+     * split: what follows it stays for the next call. A damaged frame is skipped.
      */
     private void decode() {
-        if (cobsDecodedMessage != null) {
-            // packet is waiting, unable to parse more
-            return;
-        }
-        if (byteBuffer.position() < 4) {
-            // minimal payload length including the padding
-            return;
-        }
-        if (0 != byteBuffer.get(byteBuffer.position() - 1))
-            return; //no 0x00 at the end, hence no full packet
-        byteBuffer.position(byteBuffer.position() - 1); //don't process the trailing 0
-        byteBuffer.flip();
-        if (0 != byteBuffer.get()) {
-            // No 0x00 at the start - the accumulated bytes are not a valid frame
-            // (the frame start was lost, e.g. a BLE notification was dropped).
-            // Discard them instead of leaving the buffer in a broken state,
-            // which would wedge the decoder until the app is restarted.
-            PLog.w(TAG, "Received COBS data without leading 0x00, discarding " + (byteBuffer.limit() + 1) + " bytes");
-            reset();
-            return;
-        }
-        ByteBuffer decodedBytesBuffer = ByteBuffer.allocate(byteBuffer.limit()); //leading and trailing 0x00 bytes
-        try {
-            while (byteBuffer.hasRemaining()) {
-                byte code = byteBuffer.get();
-                if (code == 0) {
-                    break;
-                }
-                int codeValue = code & 0xFF;
-                int payloadSize = codeValue - 1;
-                for (int i = 0; i < payloadSize; i++) {
-                    decodedBytesBuffer.put(byteBuffer.get());
-                }
-                if (codeValue != 0xFF && byteBuffer.hasRemaining()) {
-                    decodedBytesBuffer.put((byte) 0); // Append a zero byte after the payload
-                }
+        while (cobsDecodedMessage == null) {
+            final byte[] data = byteBuffer.array();
+            final int size = byteBuffer.position();
+            int start = 0;
+            while (start < size && data[start] != 0) {
+                start++;
             }
-        } catch (final BufferUnderflowException e) {
-            // The frame is truncated - a code byte claimed more payload bytes
-            // than were actually received (e.g. a BLE notification was lost).
-            // Discard the accumulated bytes; the next complete frame will
-            // decode normally.
-            PLog.w(TAG, "Received truncated COBS frame, discarding it");
-            reset();
-            return;
+            if (start > 0) {
+                // The frame start was lost, e.g. a BLE notification was dropped.
+                PLog.w(TAG, "Received COBS data without leading 0x00, discarding " + start + " bytes");
+            }
+            // Of several zeros in a row, the last is the start of a frame; the others ended one.
+            while (start + 1 < size && data[start + 1] == 0) {
+                start++;
+            }
+            int end = start + 1;
+            while (end < size && data[end] != 0) {
+                end++;
+            }
+            if (end >= size) {
+                discard(start); // no 0x00 at the end yet, hence no full packet
+                return;
+            }
+            cobsDecodedMessage = decodeFrame(data, start + 1, end);
+            if (cobsDecodedMessage == null) {
+                PLog.w(TAG, "Received truncated COBS frame, discarding it");
+            }
+            // The 0x00 at the end stays: if this frame lost its own end, it is the start of the next.
+            discard(end);
         }
+    }
 
-        decodedBytesBuffer.flip();
-        cobsDecodedMessage = new byte[decodedBytesBuffer.remaining()];
-        decodedBytesBuffer.get(cobsDecodedMessage);
+    /** Removes bytes from the start of the buffer. */
+    private void discard(final int count) {
+        byteBuffer.flip();
+        byteBuffer.position(Math.min(count, byteBuffer.limit()));
         byteBuffer.compact();
+    }
+
+    /**
+     * The message in the bytes between a frame's two 0x00, or null if it is truncated: a code byte
+     * claims more payload bytes than were received.
+     */
+    private static byte[] decodeFrame(final byte[] data, final int from, final int to) {
+        final ByteBuffer decoded = ByteBuffer.allocate(to - from);
+        int i = from;
+        while (i < to) {
+            final int codeValue = data[i++] & 0xFF;
+            final int payloadSize = codeValue - 1;
+            if (i + payloadSize > to) {
+                return null;
+            }
+            decoded.put(data, i, payloadSize);
+            i += payloadSize;
+            if (codeValue != 0xFF && i < to) {
+                decoded.put((byte) 0); // Append a zero byte after the payload
+            }
+        }
+        decoded.flip();
+        final byte[] message = new byte[decoded.remaining()];
+        decoded.get(message);
+        return message;
     }
 
     private void reset() {

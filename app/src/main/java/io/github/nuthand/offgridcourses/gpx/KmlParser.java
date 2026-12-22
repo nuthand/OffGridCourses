@@ -181,7 +181,8 @@ public final class KmlParser {
                 }
                 items.add(new GpxFile.Item(GpxFile.Kind.TRACK, placemarkName, withoutFlatZero(all), lines.size()));
             } else if (point != null) {
-                waypoints.add(new GpxFile.Waypoint(placemarkName, point));
+                // Altitude 0 is what apps write when they have none, as with lines.
+                waypoints.add(new GpxFile.Waypoint(placemarkName, withoutFlatZero(java.util.Collections.singletonList(point)).get(0)));
             }
         }
     }

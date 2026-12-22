@@ -145,8 +145,8 @@
     <string name="more_options">More options</string>
     <string name="review_open_other_file">Open other file</string>
     <string name="sent_message">Sent %1$s</string>
-    <string name="sent_where_courses">Watch: Navigation › Courses</string>
-    <string name="sent_where_waypoints">Watch: Navigation › Saved Locations</string>
+    <string name="sent_where_courses">Navigation › Courses</string>
+    <string name="sent_where_waypoints">Navigation › Saved Locations</string>
     <string name="on_this_route">On this course</string>
     <string name="done">Done</string>
     <string name="stop">Stop</string>
@@ -169,9 +169,24 @@
     <string name="pacing_down">Down</string>
     <string name="pacing_breaks">Breaks</string>
     <string name="pacing_remove">Remove profile</string>
-    <string name="pacing_summary_climb">%1$s km/h · ↑ %2$s · ↓ %3$s m/h</string>
-    <string name="pacing_summary_flat">%1$s km/h · elevation ignored</string>
+    <string name="pacing_summary_climb">%1$s · ↑ %2$s · ↓ %3$s</string>
+    <string name="pacing_summary_flat">%1$s · elevation ignored</string>
     <string name="pacing_summary_breaks">%1$s · %2$d min/h breaks</string>
-    <string name="pacing_example_climb">10 km, %1$s m up</string>
-    <string name="pacing_example_flat" translatable="false">10 km</string>
+    <string name="pacing_example_climb">%1$s, %2$s up</string>
+    <string name="settings_units">Units</string>
+    <string name="units_metric">Metric</string>
+    <string name="units_imperial">Imperial</string>
+    <string name="unit_kmh">km/h</string>
+    <string name="unit_mph" translatable="false">mph</string>
+    <string name="unit_m_per_h">m/h</string>
+    <string name="unit_ft_per_h">ft/h</string>
+    <string name="gpx_error_too_large">This file is too large to be a route file.</string>
+    <string name="heights_incomplete">Heights are missing on part of this course, so climbing is not counted.</string>
+    <string name="map_description">Map preview, %1$s selected</string>
+    <string name="profile_description">Elevation profile</string>
+    <string name="fail_stopped">Stopped before it was finished.</string>
+    <string name="fail_convert">This could not be made into a file for the watch.</string>
+    <string name="fail_unsupported">this watch does not accept this kind of file</string>
+    <string name="unit_min_per_h">min/h</string>
+    <string name="sent_done">Done</string>
 </resources>

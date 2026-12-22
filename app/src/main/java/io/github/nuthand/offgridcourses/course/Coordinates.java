@@ -62,8 +62,9 @@ public final class Coordinates {
     /** A number with a decimal point; commas are turned into points first where they are decimals. */
     private static final String NUM = "(\\d+(?:\\.\\d+)?)";
     private static final String HEMI = "([NSEWO])";
+    /** A minus sign counts only at the start of a part, so a dash between two parts is not one. */
     private static final String DMS_BODY =
-            NUM + "\\s*[°º]\\s*(?:" + NUM + "\\s*['′’]\\s*)?(?:" + NUM + "\\s*(?:[\"″”]|'')\\s*)?";
+            "((?:(?<![^\\s,;/|NSEWOnsewo])-)?\\d+(?:\\.\\d+)?)" + "\\s*[°º]\\s*(?:" + NUM + "\\s*['′’]\\s*)?(?:" + NUM + "\\s*(?:[\"″”]|'')\\s*)?";
     private static final String DEC_BODY = "([+-]?\\d+(?:\\.\\d+)?)\\s*[°º]?\\s*";
     /** Letters before each number ("N 47.7 E 12.0"), or after it ("47.7 N 12.0 E"); never mixed. */
     private static final Pattern DMS_BEFORE = Pattern.compile(HEMI + "?\\s*" + DMS_BODY + "()", Pattern.CASE_INSENSITIVE);
@@ -71,18 +72,48 @@ public final class Coordinates {
     private static final Pattern DEC_BEFORE = Pattern.compile(HEMI + "?\\s*" + DEC_BODY + "()", Pattern.CASE_INSENSITIVE);
     private static final Pattern DEC_AFTER = Pattern.compile("()" + DEC_BODY + HEMI + "?", Pattern.CASE_INSENSITIVE);
 
+    /** What the letter O stands for: east in German and Dutch, west in French, Spanish and Italian. */
+    public enum LetterO { EAST, WEST, UNKNOWN }
+
+    /** The meaning of O in a language; in others, such as English, it says nothing. */
+    @NonNull
+    public static LetterO letterO(@NonNull final Locale locale) {
+        switch (locale.getLanguage()) {
+            case "de": // Ost
+            case "nl": // Oost
+                return LetterO.EAST;
+            case "fr": // Ouest
+            case "es": // Oeste
+            case "it": // Ovest
+            case "pt": // Oeste
+            case "ca": // Oest
+            case "gl": // Oeste
+                return LetterO.WEST;
+            default:
+                return LetterO.UNKNOWN;
+        }
+    }
+
+    /** {@link #parseDegrees(String, LetterO)} with O read as in the app's language. */
+    @Nullable
+    public static LatLon parseDegrees(@Nullable final String input) {
+        return parseDegrees(input, letterO(Locale.getDefault()));
+    }
+
     /**
      * Degrees: "47.71778, 12.03556", "47.71778 12.03556", "N 47.71778 E 12.03556",
      * "47°43'04" N 12°02'08" E", "47°43.067' N 12°02.133' E". Latitude first, unless the letters say
-     * otherwise. Returns null when the text is not a position.
+     * otherwise. Returns null when the text is not a position, also when it has an O and the
+     * language does not say whether that is east or west: better none than a wrong one.
      */
     @Nullable
-    public static LatLon parseDegrees(@Nullable final String input) {
+    public static LatLon parseDegrees(@Nullable final String input, @NonNull final LetterO letterO) {
         if (input == null) {
             return null;
         }
         // Apps use no-break and narrow spaces between the parts (AlpineQuest: 48.30″ N).
-        String text = input.replace('\u00A0', ' ').replace('\u202F', ' ').replace('\u2009', ' ').trim();
+        String text = input.replace('\u00A0', ' ').replace('\u202F', ' ').replace('\u2009', ' ')
+                .replace('\u2212', '-').trim();
         if (text.isEmpty()) {
             return null;
         }
@@ -92,12 +123,12 @@ public final class Coordinates {
         if (dms || text.matches("^\\s*[NSEWOnsewo]?\\s*[+-]?\\d+,\\d+\\s*[NSEWOnsewo]?\\s*[;\\s]\\s*[NSEWOnsewo]?\\s*[+-]?\\d+,\\d+\\s*[NSEWOnsewo]?\\s*$")) {
             text = text.replaceAll("(\\d),(\\d)", "$1.$2");
         }
-        final LatLon before = parseWith(text, dms, dms ? DMS_BEFORE : DEC_BEFORE);
-        return before != null ? before : parseWith(text, dms, dms ? DMS_AFTER : DEC_AFTER);
+        final LatLon before = parseWith(text, dms, dms ? DMS_BEFORE : DEC_BEFORE, letterO);
+        return before != null ? before : parseWith(text, dms, dms ? DMS_AFTER : DEC_AFTER, letterO);
     }
 
     @Nullable
-    private static LatLon parseWith(final String text, final boolean dms, final Pattern pattern) {
+    private static LatLon parseWith(final String text, final boolean dms, final Pattern pattern, final LetterO letterO) {
         final List<double[]> parts = new ArrayList<>(); // value, hemisphere: 0 none, 1 lat, 2 lon
         final Matcher m = pattern.matcher(text);
         int detail = 0;
@@ -113,10 +144,13 @@ public final class Coordinates {
             double value = Double.parseDouble(m.group(2));
             final String hemi;
             if (dms) {
+                final boolean negative = m.group(2).startsWith("-");
+                value = Math.abs(value);
                 if (m.group(3) != null) value += Double.parseDouble(m.group(3)) / 60.0;
                 if (m.group(4) != null) value += Double.parseDouble(m.group(4)) / 3600.0;
                 if (m.group(3) != null && Double.parseDouble(m.group(3)) >= 60) return null;
                 if (m.group(4) != null && Double.parseDouble(m.group(4)) >= 60) return null;
+                if (negative) value = -value;
                 detail = Math.max(detail, m.group(4) != null ? 2 : m.group(3) != null ? 1 : 0);
                 hemi = m.group(1) != null && !m.group(1).isEmpty() ? m.group(1) : m.group(5);
             } else {
@@ -135,7 +169,15 @@ public final class Coordinates {
                         value = -Math.abs(value);
                         // fall through
                     case 'E':
-                    case 'O': // German "Ost"
+                        axis = 2;
+                        break;
+                    case 'O':
+                        if (letterO == LetterO.UNKNOWN) {
+                            return null;
+                        }
+                        if (letterO == LetterO.WEST) {
+                            value = -Math.abs(value);
+                        }
                         axis = 2;
                         break;
                     default:

@@ -25,6 +25,7 @@ import org.junit.Test;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
 /** Pacing profiles: times, storage, reset and the limits. */
@@ -59,6 +60,15 @@ public class PacingProfileTest {
         assertEquals(5 * 3600 + 21 * 60, Math.round(ski.seconds(10000, 1000, 0) / 60) * 60);
         final PacingProfile level = new PacingProfile("SKI", null, 4, false, 300, 1200, 10);
         assertEquals(2 * 3600 + 55 * 60, Math.round(level.seconds(10000, 1000, 0) / 60) * 60);
+    }
+
+    @Test
+    public void aSpeedTypedInMilesSurvivesARestart() {
+        final double kmh = 2.5 * 1.609344;
+        final List<PacingProfile> back = PacingProfile.decode(PacingProfile.encode(
+                Collections.singletonList(new PacingProfile("P1", "Miles", kmh, false, 300, 500, 0))));
+        // 10 km takes the same time before and after, to the second.
+        assertEquals(10 / kmh * 3600, back.get(0).seconds(10_000, 0, 0), 0.1);
     }
 
     @Test

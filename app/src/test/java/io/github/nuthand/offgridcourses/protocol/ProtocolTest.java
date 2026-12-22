@@ -90,6 +90,58 @@ public class ProtocolTest {
         assertArrayEquals(original, codec.retrieveMessage());
     }
 
+    /** Two messages, received in every possible split into notifications: both always arrive. */
+    @Test
+    public void cobsFramesWhereverNotificationsSplit() {
+        final byte[] one = Gfdi.systemEvent(Gfdi.SystemEvent.SYNC_READY, 0);
+        final byte[] two = new byte[600];
+        for (int i = 0; i < two.length; i++) {
+            two[i] = (byte) (i % 300); // some zeros, and a run longer than one COBS block
+        }
+        final byte[] a = CobsCoDec.encode(one);
+        final byte[] b = CobsCoDec.encode(two);
+        final byte[] all = java.util.Arrays.copyOf(a, a.length + b.length);
+        System.arraycopy(b, 0, all, a.length, b.length);
+        for (int i = 0; i <= all.length; i++) {
+            final CobsCoDec codec = new CobsCoDec();
+            final List<byte[]> got = new ArrayList<>();
+            for (final byte[] part : new byte[][]{java.util.Arrays.copyOfRange(all, 0, i), java.util.Arrays.copyOfRange(all, i, all.length)}) {
+                codec.receivedBytes(part);
+                byte[] m;
+                while ((m = codec.retrieveMessage()) != null) {
+                    got.add(m);
+                    codec.receivedBytes(new byte[0]);
+                }
+            }
+            assertEquals("split at " + i, 2, got.size());
+            assertArrayEquals(one, got.get(0));
+            assertArrayEquals(two, got.get(1));
+        }
+    }
+
+    /** A frame that lost its start or its end costs only itself, not the next one. */
+    @Test
+    public void cobsRecoversAfterALostNotification() {
+        final byte[] message = Gfdi.systemEvent(Gfdi.SystemEvent.SYNC_READY, 0);
+        final byte[] frame = CobsCoDec.encode(message);
+        for (int lost = 1; lost < frame.length; lost++) {
+            for (final boolean start : new boolean[]{true, false}) {
+                final CobsCoDec codec = new CobsCoDec();
+                codec.receivedBytes(start ? java.util.Arrays.copyOfRange(frame, lost, frame.length)
+                        : java.util.Arrays.copyOfRange(frame, 0, frame.length - lost));
+                codec.retrieveMessage();
+                codec.receivedBytes(frame);
+                byte[] last = null;
+                byte[] m;
+                while ((m = codec.retrieveMessage()) != null) {
+                    last = m;
+                    codec.receivedBytes(new byte[0]);
+                }
+                assertArrayEquals((start ? "start" : "end") + " lost " + lost, message, last);
+            }
+        }
+    }
+
     @Test
     public void capabilitiesRoundTrip() {
         final byte[] bits = GarminCapability.setToBinary(GarminCapability.OUR_CAPABILITIES);

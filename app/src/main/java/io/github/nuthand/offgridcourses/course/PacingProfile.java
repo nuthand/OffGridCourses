@@ -169,7 +169,7 @@ public final class PacingProfile {
         for (final PacingProfile p : profiles) {
             sb.append(p.id).append('\t')
                     .append(p.name == null ? "" : p.name).append('\t')
-                    .append(String.format(Locale.ROOT, "%.2f", p.kmPerHour)).append('\t')
+                    .append(String.format(Locale.ROOT, "%.5f", p.kmPerHour)).append('\t')
                     .append(p.countClimb ? '1' : '0').append('\t')
                     .append(p.upPerHour).append('\t')
                     .append(p.downPerHour).append('\t')

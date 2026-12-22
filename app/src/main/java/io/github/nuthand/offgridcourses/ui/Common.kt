@@ -151,6 +151,8 @@ internal fun failureText(code: String?): String = when (code) {
     WatchConnection.FAIL_NOT_GARMIN -> stringResource(R.string.fail_not_garmin)
     WatchConnection.FAIL_NOT_READY -> stringResource(R.string.fail_not_ready)
     WatchConnection.FAIL_BUSY -> stringResource(R.string.fail_busy)
+    WatchConnection.FAIL_STOPPED -> stringResource(R.string.fail_stopped)
+    WatchConnection.FAIL_CONVERT -> stringResource(R.string.fail_convert)
     else -> stringResource(R.string.fail_rejected, code ?: "?")
 }
 
@@ -163,9 +165,11 @@ internal fun formatDuration(seconds: Long): String {
 @Composable
 internal fun uploadFailureText(upload: UploadState): String {
     val reason = when (upload.error) {
-        null, WatchConnection.FAIL_NO_ANSWER, WatchConnection.FAIL_LOST, WatchConnection.FAIL_NOT_READY, WatchConnection.FAIL_BUSY ->
+        null, WatchConnection.FAIL_NO_ANSWER, WatchConnection.FAIL_LOST, WatchConnection.FAIL_NOT_READY, WatchConnection.FAIL_BUSY,
+        WatchConnection.FAIL_STOPPED, WatchConnection.FAIL_CONVERT ->
             failureText(upload.error)
-        else -> stringResource(R.string.upload_refused, upload.error)
+        else -> if (upload.error.contains("UNSUPPORTED")) stringResource(R.string.fail_unsupported)
+            else stringResource(R.string.upload_refused, upload.error)
     }
     return if (upload.count > 1) stringResource(R.string.upload_failed_batch, upload.name, upload.position, upload.count, reason)
     else stringResource(R.string.upload_failed, reason)

@@ -97,8 +97,8 @@
     <string name="more_options">Plus d’options</string>
     <string name="review_open_other_file">Ouvrir un autre fichier</string>
     <string name="sent_message">%1$s envoyé(s)</string>
-    <string name="sent_where_courses">Montre : Navigation › Parcours</string>
-    <string name="sent_where_waypoints">Montre : Navigation › Positions enregistrées</string>
+    <string name="sent_where_courses">Navigation › Parcours</string>
+    <string name="sent_where_waypoints">Navigation › Positions enregistrées</string>
     <string name="on_this_route">Sur ce parcours</string>
     <string name="done">OK</string>
     <string name="stop">Arrêter</string>
@@ -121,10 +121,10 @@
     <string name="pacing_down">Descente</string>
     <string name="pacing_breaks">Pauses</string>
     <string name="pacing_remove">Supprimer le profil</string>
-    <string name="pacing_summary_climb">%1$s km/h · ↑ %2$s · ↓ %3$s m/h</string>
-    <string name="pacing_summary_flat">%1$s km/h · dénivelé ignoré</string>
+    <string name="pacing_summary_climb">%1$s · ↑ %2$s · ↓ %3$s</string>
+    <string name="pacing_summary_flat">%1$s · dénivelé ignoré</string>
     <string name="pacing_summary_breaks">%1$s · %2$d min/h de pause</string>
-    <string name="pacing_example_climb">10 km, %1$s m de montée</string>
+    <string name="pacing_example_climb">%1$s, %2$s de montée</string>
     <plurals name="n_profiles">
         <item quantity="one">%1$d\u00A0profil</item>
         <item quantity="many">%1$d\u00A0profils</item>
@@ -145,4 +145,19 @@
         <item quantity="many">%1$d\u00A0waypoints</item>
         <item quantity="other">%1$d\u00A0waypoints</item>
     </plurals>
+    <string name="settings_units">Unités</string>
+    <string name="units_metric">Métrique</string>
+    <string name="units_imperial">Impérial</string>
+    <string name="unit_kmh">km/h</string>
+    <string name="unit_m_per_h">m/h</string>
+    <string name="unit_ft_per_h">ft/h</string>
+    <string name="gpx_error_too_large">Ce fichier est trop volumineux pour un fichier d’itinéraire.</string>
+    <string name="heights_incomplete">Il manque des altitudes sur une partie de ce parcours : le dénivelé n’est pas compté.</string>
+    <string name="map_description">Aperçu de la carte, %1$s sélectionné</string>
+    <string name="profile_description">Profil altimétrique</string>
+    <string name="fail_stopped">Arrêté avant la fin.</string>
+    <string name="fail_convert">Impossible d’en faire un fichier pour la montre.</string>
+    <string name="fail_unsupported">cette montre n’accepte pas ce type de fichier</string>
+    <string name="unit_min_per_h">min/h</string>
+    <string name="sent_done">Terminé</string>
 </resources>

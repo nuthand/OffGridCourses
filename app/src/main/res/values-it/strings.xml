@@ -97,8 +97,8 @@
     <string name="more_options">Altre opzioni</string>
     <string name="review_open_other_file">Apri un altro file</string>
     <string name="sent_message">Inviato: %1$s</string>
-    <string name="sent_where_courses">Orologio: Navigazione › Percorsi</string>
-    <string name="sent_where_waypoints">Orologio: Navigazione › Posizioni salvate</string>
+    <string name="sent_where_courses">Navigazione › Percorsi</string>
+    <string name="sent_where_waypoints">Navigazione › Posizioni salvate</string>
     <string name="on_this_route">Su questo percorso</string>
     <string name="done">Fatto</string>
     <string name="stop">Ferma</string>
@@ -121,10 +121,10 @@
     <string name="pacing_down">Discesa</string>
     <string name="pacing_breaks">Pause</string>
     <string name="pacing_remove">Rimuovi profilo</string>
-    <string name="pacing_summary_climb">%1$s km/h · ↑ %2$s · ↓ %3$s m/h</string>
-    <string name="pacing_summary_flat">%1$s km/h · dislivello ignorato</string>
+    <string name="pacing_summary_climb">%1$s · ↑ %2$s · ↓ %3$s</string>
+    <string name="pacing_summary_flat">%1$s · dislivello ignorato</string>
     <string name="pacing_summary_breaks">%1$s · %2$d min/h di pausa</string>
-    <string name="pacing_example_climb">10 km, %1$s m di salita</string>
+    <string name="pacing_example_climb">%1$s, %2$s di salita</string>
     <plurals name="n_profiles">
         <item quantity="one">%1$d\u00A0profilo</item>
         <item quantity="many">%1$d\u00A0profili</item>
@@ -145,4 +145,19 @@
         <item quantity="many">%1$d\u00A0waypoint</item>
         <item quantity="other">%1$d\u00A0waypoint</item>
     </plurals>
+    <string name="settings_units">Unità</string>
+    <string name="units_metric">Metrico</string>
+    <string name="units_imperial">Imperiale</string>
+    <string name="unit_kmh">km/h</string>
+    <string name="unit_m_per_h">m/h</string>
+    <string name="unit_ft_per_h">ft/h</string>
+    <string name="gpx_error_too_large">Questo file è troppo grande per essere un file di percorso.</string>
+    <string name="heights_incomplete">Mancano le altitudini su una parte di questo percorso, quindi il dislivello non è contato.</string>
+    <string name="map_description">Anteprima della mappa, %1$s selezionato</string>
+    <string name="profile_description">Profilo altimetrico</string>
+    <string name="fail_stopped">Interrotto prima della fine.</string>
+    <string name="fail_convert">Impossibile creare un file per l’orologio.</string>
+    <string name="fail_unsupported">questo orologio non accetta questo tipo di file</string>
+    <string name="unit_min_per_h">min/h</string>
+    <string name="sent_done">Fatto</string>
 </resources>

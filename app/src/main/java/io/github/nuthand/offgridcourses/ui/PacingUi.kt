@@ -60,8 +60,10 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -94,20 +96,39 @@ private val STANDARD_NAMES = mapOf(
 internal fun profileName(profile: PacingProfile): String =
     profile.name ?: STANDARD_NAMES[profile.id]?.let { stringResource(it) } ?: profile.id
 
-/** "4 km/h", "4.5 km/h": no decimal when there is none. */
-private fun formatKmh(kmh: Double): String =
-    if (kmh == floor(kmh)) kmh.toInt().toString() else String.format(Locale.getDefault(), "%.1f", kmh)
+/** "4", "4.5": no decimal when there is none. */
+private fun formatSpeed(v: Double): String =
+    if (v == floor(v)) v.toInt().toString() else String.format(Locale.getDefault(), "%.1f", v)
 
 /** "1,000" in the user's own notation. */
 private fun formatWhole(n: Int): String = NumberFormat.getIntegerInstance().format(n)
 
+/** Speed on the flat in the units shown: km/h, or mph to one decimal. */
+private fun Units.speed(kmh: Double): Double =
+    if (imperial) Math.round(kmh * 1000 / Units.M_PER_MI * 10) / 10.0 else kmh
+
+/** Metres up or down per hour in the units shown: m/h, or feet per hour to the nearest ten. */
+private fun Units.rate(metresPerHour: Int): Int =
+    if (imperial) (Math.round(metresPerHour / Units.M_PER_FT / 10) * 10).toInt() else metresPerHour
+
+@Composable
+private fun speedUnit(units: Units): String = stringResource(if (units.imperial) R.string.unit_mph else R.string.unit_kmh)
+
+@Composable
+private fun rateUnit(units: Units): String = stringResource(if (units.imperial) R.string.unit_ft_per_h else R.string.unit_m_per_h)
+
 /** "4 km/h · ↑ 300 · ↓ 500 m/h · 10 min/h breaks", or "5 km/h · elevation ignored". */
 @Composable
 internal fun profileSummary(profile: PacingProfile): String {
+    val units = LocalUnits.current
+    val speed = formatSpeed(units.speed(profile.kmPerHour)) + "\u00A0" + speedUnit(units)
     val base = if (profile.countClimb) {
-        stringResource(R.string.pacing_summary_climb, formatKmh(profile.kmPerHour), formatWhole(profile.upPerHour), formatWhole(profile.downPerHour))
+        stringResource(
+            R.string.pacing_summary_climb, speed, formatWhole(units.rate(profile.upPerHour)),
+            formatWhole(units.rate(profile.downPerHour)) + "\u00A0" + rateUnit(units),
+        )
     } else {
-        stringResource(R.string.pacing_summary_flat, formatKmh(profile.kmPerHour))
+        stringResource(R.string.pacing_summary_flat, speed)
     }
     return if (profile.breakMinutes > 0) stringResource(R.string.pacing_summary_breaks, base, profile.breakMinutes) else base
 }
@@ -222,16 +243,29 @@ private fun numberText(v: Double): String =
 fun PacingProfileEditScreen(state: UiState, actions: PacingActions) {
     val editing = state.editingProfileId?.let { id -> state.profiles.firstOrNull { it.id == id } }
     val standardName = editing?.let { STANDARD_NAMES[it.id] }?.let { stringResource(it) }
-    var name by remember(editing?.id) { mutableStateOf(editing?.let { it.name ?: standardName } ?: "") }
-    var kmh by remember(editing?.id) { mutableStateOf(numberText(editing?.kmPerHour ?: 4.0)) }
-    var climb by remember(editing?.id) { mutableStateOf(editing?.countClimb ?: true) }
-    var up by remember(editing?.id) { mutableStateOf((editing?.upPerHour ?: 300).toString()) }
-    var down by remember(editing?.id) { mutableStateOf((editing?.downPerHour ?: 500).toString()) }
-    var breaks by remember(editing?.id) { mutableStateOf((editing?.breakMinutes ?: 0).toString()) }
+    var name by rememberSaveable(editing?.id) { mutableStateOf(editing?.let { it.name ?: standardName } ?: "") }
+    // The boxes show the units the user reads in; the profile itself stays metric. A figure that
+    // was not changed keeps its exact metric value, so opening and saving never shifts it.
+    val units = LocalUnits.current
+    val startKmh = editing?.kmPerHour ?: 4.0
+    val startUp = editing?.upPerHour ?: 300
+    val startDown = editing?.downPerHour ?: 500
+    val kmhText = numberText(units.speed(startKmh))
+    val upText = units.rate(startUp).toString()
+    val downText = units.rate(startDown).toString()
+    var kmh by key(units.imperial) { rememberSaveable(editing?.id) { mutableStateOf(kmhText) } }
+    var climb by rememberSaveable(editing?.id) { mutableStateOf(editing?.countClimb ?: true) }
+    var up by key(units.imperial) { rememberSaveable(editing?.id) { mutableStateOf(upText) } }
+    var down by key(units.imperial) { rememberSaveable(editing?.id) { mutableStateOf(downText) } }
+    var breaks by rememberSaveable(editing?.id) { mutableStateOf((editing?.breakMinutes ?: 0).toString()) }
 
-    val kmhValue = parse(kmh, PacingProfile.MIN_KMH, PacingProfile.MAX_KMH)
-    val upValue = parse(up, PacingProfile.MIN_UP.toDouble(), PacingProfile.MAX_UP.toDouble())
-    val downValue = parse(down, PacingProfile.MIN_DOWN.toDouble(), PacingProfile.MAX_DOWN.toDouble())
+    val toKmh = if (units.imperial) Units.M_PER_MI / 1000 else 1.0
+    val toMetres = if (units.imperial) Units.M_PER_FT else 1.0
+    val kmhValue = if (kmh == kmhText) startKmh else parse(kmh, PacingProfile.MIN_KMH / toKmh, PacingProfile.MAX_KMH / toKmh)?.times(toKmh)
+    val upValue = if (up == upText) startUp.toDouble()
+        else parse(up, PacingProfile.MIN_UP / toMetres, PacingProfile.MAX_UP / toMetres)?.times(toMetres)
+    val downValue = if (down == downText) startDown.toDouble()
+        else parse(down, PacingProfile.MIN_DOWN / toMetres, PacingProfile.MAX_DOWN / toMetres)?.times(toMetres)
     val breaksValue = parse(breaks.ifBlank { "0" }, 0.0, PacingProfile.MAX_BREAKS.toDouble())
     val valid = name.isNotBlank() && kmhValue != null && breaksValue != null && (!climb || (upValue != null && downValue != null))
 
@@ -285,32 +319,39 @@ fun PacingProfileEditScreen(state: UiState, actions: PacingActions) {
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                     modifier = Modifier.fillMaxWidth(),
                 )
-                NumberBox(kmh, { kmh = it }, R.string.pacing_flat, "km/h", decimals = true, valid = kmhValue != null)
+                NumberBox(kmh, { kmh = it }, R.string.pacing_flat, speedUnit(units), decimals = true, valid = kmhValue != null)
                 Row(Modifier.heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(R.string.pacing_climb), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                     Switch(checked = climb, onCheckedChange = { climb = it })
                 }
                 if (climb) {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        NumberBox(up, { up = it }, R.string.pacing_up, "m/h", valid = upValue != null, modifier = Modifier.weight(1f))
-                        NumberBox(down, { down = it }, R.string.pacing_down, "m/h", valid = downValue != null, modifier = Modifier.weight(1f))
+                        NumberBox(up, { up = it }, R.string.pacing_up, rateUnit(units), valid = upValue != null, modifier = Modifier.weight(1f))
+                        NumberBox(down, { down = it }, R.string.pacing_down, rateUnit(units), valid = downValue != null, modifier = Modifier.weight(1f))
                     }
                 }
-                NumberBox(breaks, { breaks = it }, R.string.pacing_breaks, "min/h", valid = breaksValue != null)
+                NumberBox(breaks, { breaks = it }, R.string.pacing_breaks, stringResource(R.string.unit_min_per_h), valid = breaksValue != null)
 
                 // The result on an example route, so the figures mean something.
                 build()?.let { p ->
-                    val ascent = if (climb) 1000.0 else 0.0
+                    // 10 km with 1,000 m up, or 6 mi with 3,000 ft up.
+                    val distance = if (units.imperial) 6 * Units.M_PER_MI else 10000.0
+                    val ascent = if (!climb) 0.0 else if (units.imperial) 3000 * Units.M_PER_FT else 1000.0
+                    val distanceText = if (units.imperial) "6\u00A0mi" else "10\u00A0km"
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(AppIcons.Route, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text(
-                            stringResource(if (climb) R.string.pacing_example_climb else R.string.pacing_example_flat, formatWhole(1000)),
+                            if (climb) {
+                                stringResource(R.string.pacing_example_climb, distanceText, formatWhole(if (units.imperial) 3000 else 1000) + "\u00A0" + units.heightUnit)
+                            } else {
+                                distanceText
+                            },
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.weight(1f).padding(start = 12.dp),
                         )
                         Text(
-                            "${formatDuration(p.seconds(10000.0, ascent, 0.0).roundToLong())}\u00A0h",
+                            "${formatDuration(p.seconds(distance, ascent, 0.0).roundToLong())}\u00A0h",
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.primary,
                         )
